@@ -1,4 +1,5 @@
-import { exchangeCode } from "@/lib/ebay";
+import { clearUserToken, exchangeCode } from "@/lib/ebay";
+import { saveRefreshToken } from "@/lib/token-store";
 
 const page = (body: string) =>
   new Response(
@@ -32,11 +33,12 @@ export async function GET(req: Request) {
       seen.set(code, t);
       setTimeout(() => seen.delete(code), 10 * 60_000);
     }
+    if (!t.refresh_token) throw new Error("eBay did not return a refresh token.");
+    await saveRefreshToken(t.refresh_token, t.refresh_token_expires_in);
+    clearUserToken();
     const days = Math.round((t.refresh_token_expires_in ?? 0) / 86400);
     return page(`<h1>eBay connected</h1>
-<p>Last step: copy this token, add it in Vercel as the environment variable <b>EBAY_REFRESH_TOKEN</b>, then redeploy.
-It lasts about ${days} days. Keep it private, it lets this app list on your eBay account.</p>
-<textarea readonly onclick="this.select()">${t.refresh_token ?? ""}</textarea>
+<p>Your eBay connection is saved in the app (about ${days} days). Nothing to copy, and no redeploy needed.</p>
 <p><a href="/">Back to the app</a></p>`);
   } catch (e) {
     const msg = (e as Error).message;

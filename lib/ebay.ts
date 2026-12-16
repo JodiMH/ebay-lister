@@ -1,4 +1,6 @@
 // Minimal eBay REST client: OAuth, Taxonomy, Metadata, Account and Inventory APIs.
+import { loadRefreshToken } from "./token-store";
+
 const SANDBOX = process.env.EBAY_ENV?.trim().toLowerCase() === "sandbox";
 export const API = SANDBOX ? "https://api.sandbox.ebay.com" : "https://api.ebay.com";
 export const AUTH = SANDBOX ? "https://auth.sandbox.ebay.com" : "https://auth.ebay.com";
@@ -31,8 +33,7 @@ async function tokenRequest(body: Record<string, string>) {
     const id = env("EBAY_CLIENT_ID");
     if (body.grant_type === "refresh_token" && data.error === "invalid_grant") {
       throw new Error(
-        "eBay rejected the saved EBAY_REFRESH_TOKEN (revoked, expired, or from an older connection). " +
-          "Click Connect eBay, put the new token in EBAY_REFRESH_TOKEN in Vercel, and redeploy.",
+        "eBay rejected the saved connection (revoked or expired). Click Connect eBay again; it saves automatically.",
       );
     }
     throw new Error(
@@ -72,14 +73,24 @@ async function cached(key: string, fetcher: () => Promise<{ access_token: string
 export const appToken = () =>
   cached("app", () => tokenRequest({ grant_type: "client_credentials", scope: "https://api.ebay.com/oauth/api_scope" }));
 
+export function clearUserToken() {
+  delete cache.user;
+}
+
+// The connection saved by Connect eBay wins; EBAY_REFRESH_TOKEN is only a fallback.
+export async function currentRefreshToken(): Promise<{ token: string; source: string } | null> {
+  const saved = await loadRefreshToken();
+  if (saved) return { token: saved.token, source: `saved by Connect eBay on ${saved.savedAt}` };
+  const env = process.env.EBAY_REFRESH_TOKEN?.trim();
+  if (env) return { token: env, source: "EBAY_REFRESH_TOKEN environment variable" };
+  return null;
+}
+
 export const userToken = () =>
-  cached("user", () => {
-    if (!process.env.EBAY_REFRESH_TOKEN) throw new Error("eBay is not connected yet. Click Connect eBay first.");
-    return tokenRequest({
-      grant_type: "refresh_token",
-      refresh_token: process.env.EBAY_REFRESH_TOKEN.trim(),
-      scope: USER_SCOPES.join(" "),
-    });
+  cached("user", async () => {
+    const rt = await currentRefreshToken();
+    if (!rt) throw new Error("eBay is not connected yet. Click Connect eBay first.");
+    return tokenRequest({ grant_type: "refresh_token", refresh_token: rt.token, scope: USER_SCOPES.join(" ") });
   });
 
 export async function ebay<T = any>(

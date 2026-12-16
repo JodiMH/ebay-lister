@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { ebay, MARKETPLACE } from "@/lib/ebay";
+import { currentRefreshToken, ebay, MARKETPLACE } from "@/lib/ebay";
 
 // Lists the seller's business policies and inventory locations for the settings panel.
 export async function GET() {
-  if (!process.env.EBAY_REFRESH_TOKEN) return NextResponse.json({ connected: false });
+  if (!(await currentRefreshToken())) return NextResponse.json({ connected: false });
   try {
     const [f, p, r, l] = await Promise.all([
       ebay(`/sell/account/v1/fulfillment_policy?marketplace_id=${MARKETPLACE}`),

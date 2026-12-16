@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authorizeUrl } from "@/lib/ebay";
+import { authorizeUrl, currentRefreshToken } from "@/lib/ebay";
 
 // /api/ebay/connect?check=1 shows what will be sent to eBay instead of redirecting.
 export async function GET(req: Request) {
@@ -15,6 +15,7 @@ export async function GET(req: Request) {
         `RuName: ${ru}`,
         `RuName looks ${/^https?:/i.test(ru) ? "WRONG: it is a web address, it must be the RuName code" : /\s/.test(ru) ? "WRONG: it contains spaces" : "OK in format"}`,
         ...secretHints(id),
+        await tokenHint(),
         `Scopes: ${(p.get("scope") ?? "").split(" ").join("\n        ")}`,
       ];
       return new NextResponse(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -39,4 +40,11 @@ function secretHints(appId: string): string[] {
     `Cert ID (EBAY_CLIENT_SECRET): ${s.length} characters, starts with ${s.slice(0, 4)}, ends with ...${s.slice(-2)}`,
     `Cert ID looks ${problems.length ? "WRONG: " + problems.join("; ") : "OK in format (production Cert IDs are usually 36 characters)"}`,
   ];
+}
+
+async function tokenHint(): Promise<string> {
+  const rt = await currentRefreshToken().catch(() => null);
+  if (!rt) return "eBay connection: none saved yet";
+  const t = rt.token;
+  return `eBay connection: ${t.length} characters, starts ${t.slice(0, 6)}..., ends ...${t.slice(-3)} (from ${rt.source})`;
 }
