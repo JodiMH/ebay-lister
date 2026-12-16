@@ -10,8 +10,18 @@ textarea{width:100%;height:120px;font-family:monospace}</style></head><body>${bo
 
 // eBay sends you here after you approve access (set this URL as the RuName's "auth accepted URL").
 export async function GET(req: Request) {
-  const code = new URL(req.url).searchParams.get("code");
-  if (!code) return page("<h1>eBay did not approve access</h1><p>Go back and try Connect eBay again.</p>");
+  const params = new URL(req.url).searchParams;
+  const code = params.get("code");
+  if (!code) {
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    const err = params.get("error") ?? "(none)";
+    const desc = params.get("error_description") ?? "(none)";
+    const keys = [...params.keys()].join(", ") || "(no parameters at all)";
+    return page(`<h1>eBay did not approve access</h1>
+<p>eBay sent you back without a sign-in code.</p>
+<ul><li><b>error:</b> ${esc(err)}</li><li><b>error_description:</b> ${esc(desc)}</li><li><b>parameters received:</b> ${esc(keys)}</li></ul>
+<p>If there are no parameters at all, this page was opened directly or reloaded. Start again from <a href="/api/ebay/connect">Connect eBay</a> and don't refresh this page.</p>`);
+  }
   try {
     const t = await exchangeCode(code);
     const days = Math.round((t.refresh_token_expires_in ?? 0) / 86400);

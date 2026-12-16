@@ -1,5 +1,5 @@
 // Minimal eBay REST client: OAuth, Taxonomy, Metadata, Account and Inventory APIs.
-const SANDBOX = process.env.EBAY_ENV === "sandbox";
+const SANDBOX = process.env.EBAY_ENV?.trim().toLowerCase() === "sandbox";
 export const API = SANDBOX ? "https://api.sandbox.ebay.com" : "https://api.ebay.com";
 export const AUTH = SANDBOX ? "https://auth.sandbox.ebay.com" : "https://auth.ebay.com";
 export const MARKETPLACE = "EBAY_US";
@@ -11,7 +11,7 @@ export const USER_SCOPES = [
 ];
 
 function env(name: string): string {
-  const v = process.env[name];
+  const v = process.env[name]?.trim();
   if (!v) throw new Error(`Missing ${name} in Vercel environment variables.`);
   return v;
 }
@@ -27,7 +27,14 @@ async function tokenRequest(body: Record<string, string>) {
     body: new URLSearchParams(body),
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(`eBay sign-in failed: ${data.error_description ?? data.error ?? res.status}`);
+  if (!res.ok) {
+    const id = env("EBAY_CLIENT_ID");
+    throw new Error(
+      `eBay sign-in failed: ${data.error_description ?? data.error ?? res.status} ` +
+        `(mode: ${SANDBOX ? "sandbox" : "production"}, App ID ${id.slice(0, 12)}..., ` +
+        `App ID has ${id.includes("-PRD-") ? "PRD" : id.includes("-SBX-") ? "SBX" : "no PRD/SBX"} marker)`,
+    );
+  }
   return data as { access_token: string; expires_in: number; refresh_token?: string; refresh_token_expires_in?: number };
 }
 
@@ -64,7 +71,7 @@ export const userToken = () =>
     if (!process.env.EBAY_REFRESH_TOKEN) throw new Error("eBay is not connected yet. Click Connect eBay first.");
     return tokenRequest({
       grant_type: "refresh_token",
-      refresh_token: process.env.EBAY_REFRESH_TOKEN,
+      refresh_token: process.env.EBAY_REFRESH_TOKEN.trim(),
       scope: USER_SCOPES.join(" "),
     });
   });
