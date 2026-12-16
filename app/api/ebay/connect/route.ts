@@ -14,6 +14,7 @@ export async function GET(req: Request) {
         `App ID: ${id}  (${id.includes("-PRD-") ? "production" : id.includes("-SBX-") ? "sandbox" : "unknown type"})`,
         `RuName: ${ru}`,
         `RuName looks ${/^https?:/i.test(ru) ? "WRONG: it is a web address, it must be the RuName code" : /\s/.test(ru) ? "WRONG: it contains spaces" : "OK in format"}`,
+        ...secretHints(id),
         `Scopes: ${(p.get("scope") ?? "").split(" ").join("\n        ")}`,
       ];
       return new NextResponse(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -22,4 +23,20 @@ export async function GET(req: Request) {
   } catch (e) {
     return new NextResponse((e as Error).message, { status: 500 });
   }
+}
+
+// Safe hints about EBAY_CLIENT_SECRET (never prints the value itself).
+function secretHints(appId: string): string[] {
+  const raw = process.env.EBAY_CLIENT_SECRET ?? "";
+  const s = raw.trim();
+  if (!s) return ["Cert ID (EBAY_CLIENT_SECRET): MISSING"];
+  const problems: string[] = [];
+  if (s === appId) problems.push("it is the same as the App ID; it must be the Cert ID");
+  if (!s.startsWith("PRD-")) problems.push(s.startsWith("SBX-") ? "it is a sandbox Cert ID" : "it does not start with PRD-");
+  if (/["'\s]/.test(s)) problems.push("it contains quotes or spaces");
+  if (raw !== s) problems.push("had spaces at the ends (the app trims these)");
+  return [
+    `Cert ID (EBAY_CLIENT_SECRET): ${s.length} characters, starts with ${s.slice(0, 4)}, ends with ...${s.slice(-2)}`,
+    `Cert ID looks ${problems.length ? "WRONG: " + problems.join("; ") : "OK in format (production Cert IDs are usually 36 characters)"}`,
+  ];
 }
