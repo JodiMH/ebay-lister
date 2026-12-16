@@ -29,6 +29,12 @@ async function tokenRequest(body: Record<string, string>) {
   const data = await res.json();
   if (!res.ok) {
     const id = env("EBAY_CLIENT_ID");
+    if (body.grant_type === "refresh_token" && data.error === "invalid_grant") {
+      throw new Error(
+        "eBay rejected the saved EBAY_REFRESH_TOKEN (revoked, expired, or from an older connection). " +
+          "Click Connect eBay, put the new token in EBAY_REFRESH_TOKEN in Vercel, and redeploy.",
+      );
+    }
     throw new Error(
       `eBay sign-in failed: ${data.error_description ?? data.error ?? res.status} ` +
         `(mode: ${SANDBOX ? "sandbox" : "production"}, App ID ${id.slice(0, 12)}..., ` +
