@@ -7,20 +7,51 @@ type Opt = { id: string; name: string };
 type Setup = { connected: boolean; error?: string; fulfillment?: Opt[]; payment?: Opt[]; returns?: Opt[]; locations?: Opt[] };
 type Aspect = { name: string; required: boolean; usage?: string; multi: boolean; values: string[] };
 type Condition = { id: string; enum: string; label: string };
-type Photo = { id: string; preview: string; url?: string; access?: "public" | "private"; error?: string };
+type Photo = { id: string; preview: string; url?: string; access?: "public" | "private"; error?: string; bgScore?: number };
 type Prefs = { fulfillment: string; payment: string; returns: string; location: string };
 
 const PREFS_KEY = "ebay-lister-prefs";
 
 // Shrinks a photo to at most 1600px on the long side as a JPEG before upload.
-async function shrink(file: File): Promise<Blob> {
+// Transparent areas (from background removal) become white, the eBay standard.
+// Also scores how "background removed" it looks: share of edge pixels that are transparent or plain white.
+async function shrink(file: File): Promise<{ blob: Blob; bgScore: number }> {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * scale);
+  const h = Math.round(bmp.height * scale);
+
+  const probe = document.createElement("canvas");
+  probe.width = w;
+  probe.height = h;
+  const pctx = probe.getContext("2d", { willReadFrequently: true })!;
+  pctx.drawImage(bmp, 0, 0, w, h);
+  const px = pctx.getImageData(0, 0, w, h).data;
+  const band = Math.max(2, Math.round(Math.min(w, h) * 0.03));
+  let edge = 0;
+  let clean = 0;
+  const step = Math.max(1, Math.round(Math.max(w, h) / 400));
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
+      if (x >= band && x < w - band && y >= band && y < h - band) continue;
+      const i = (y * w + x) * 4;
+      edge++;
+      const [r, g, b, a] = [px[i], px[i + 1], px[i + 2], px[i + 3]];
+      if (a < 20 || (r > 238 && g > 238 && b > 238)) clean++;
+    }
+  }
+
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bmp.width * scale);
-  canvas.height = Math.round(bmp.height * scale);
-  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Could not read photo"))), "image/jpeg", 0.88));
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(bmp, 0, 0, w, h);
+  const blob = await new Promise<Blob>((res, rej) =>
+    canvas.toBlob((b) => (b ? res(b) : rej(new Error("Could not read photo"))), "image/jpeg", 0.88),
+  );
+  return { blob, bgScore: edge ? clean / edge : 0 };
 }
 
 function esc(s: string) {
@@ -77,6 +108,7 @@ export default function Home() {
   const [prefs, setPrefs] = useState<Prefs>({ fulfillment: "", payment: "", returns: "", location: "" });
   const [zip, setZip] = useState("");
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [mainId, setMainId] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -141,7 +173,8 @@ export default function Home() {
       const id = crypto.randomUUID();
       setPhotos((p) => [...p, { id, preview: URL.createObjectURL(file) }]);
       try {
-        const blob = await shrink(file);
+        const { blob, bgScore } = await shrink(file);
+        setPhotos((p) => p.map((x) => (x.id === id ? { ...x, bgScore } : x)));
         const r = await fetch(`/api/photo?name=${encodeURIComponent(file.name.replace(/\.[^.]+$/, ""))}`, {
           method: "POST",
           headers: { "Content-Type": "image/jpeg" },
@@ -159,7 +192,11 @@ export default function Home() {
     }
   }, []);
 
-  const ready = photos.filter((p) => p.url);
+  // Main photo: the one you starred, otherwise the clearest background-removed shot, otherwise the first.
+  const uploaded = photos.filter((p) => p.url);
+  const autoMain = uploaded.reduce<Photo | null>((best, p) => ((p.bgScore ?? 0) >= 0.85 && (p.bgScore ?? 0) > (best?.bgScore ?? 0) ? p : best), null);
+  const main = uploaded.find((p) => p.id === mainId) ?? autoMain ?? uploaded[0];
+  const ready = main ? [main, ...uploaded.filter((p) => p !== main)] : uploaded;
   const uploading = photos.some((p) => !p.url && !p.error);
 
   async function generate() {
@@ -268,6 +305,7 @@ export default function Home() {
 
   function reset() {
     setPhotos([]);
+    setMainId(null);
     setNotes("");
     setListing(null);
     setResult(null);
@@ -356,11 +394,32 @@ export default function Home() {
           <div className="thumbs">
             {photos.map((p) => (
               <div key={p.id} title={p.error ?? (p.url ? "Uploaded" : "Uploading...")}>
-                <img src={p.preview} alt="" style={{ opacity: p.url ? 1 : 0.4, outline: p.error ? "2px solid #b00020" : undefined }} />
+                <img
+                  src={p.preview}
+                  alt=""
+                  style={{
+                    opacity: p.url ? 1 : 0.4,
+                    outline: p.error ? "2px solid #b00020" : main?.id === p.id ? "3px solid var(--accent)" : undefined,
+                  }}
+                />
                 <button onClick={() => setPhotos((x) => x.filter((y) => y.id !== p.id))}>×</button>
+                {p.url && (
+                  <button
+                    className="star"
+                    title="Use as main eBay photo"
+                    onClick={() => setMainId(p.id)}
+                  >
+                    {main?.id === p.id ? "★ Main" : "☆"}
+                  </button>
+                )}
               </div>
             ))}
           </div>
+        )}
+        {main && (
+          <p className="muted">
+            ★ Main photo goes first on eBay{mainId ? "" : autoMain ? " (picked because it has a clean background)" : ""}. Tap ☆ on another photo to change it.
+          </p>
         )}
         {photos.some((p) => p.error) && <p className="err">{photos.find((p) => p.error)?.error}</p>}
 

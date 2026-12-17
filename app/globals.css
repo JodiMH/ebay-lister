@@ -29,3 +29,4 @@ button:disabled { opacity:.5; cursor:default; }
 .chips span { display:inline-block; background:#f0f0ec; border-radius:999px; padding:2px 10px; margin:0 6px 6px 0; font-size:13px; }
 .aspect.req label::after { content:" *"; color:#b00020; }
 details summary { cursor:pointer; font-weight:600; }
+.thumbs .star { top:auto; bottom:2px; left:2px; right:auto; background:rgba(255,255,255,.9); }
