@@ -63,7 +63,22 @@ export default function BatchPage() {
   }
 
   useEffect(() => {
-    pull().then(() => setLoaded(true));
+    pull().then(() => {
+      // Batches made before syncing existed were kept only on this device: bring them into the account.
+      const OLD_KEY = "ebay-lister-batch";
+      try {
+        const old = JSON.parse(localStorage.getItem(OLD_KEY) ?? "null") as Batch | null;
+        if (old?.photos?.some((p) => p.url)) {
+          old.photos = old.photos.filter((p) => p.url);
+          dirty.current = true;
+          setBatch((b) => mergeBatch(b, old));
+        }
+        localStorage.removeItem(OLD_KEY);
+      } catch {
+        // ignore a damaged old copy
+      }
+      setLoaded(true);
+    });
     // Pick up changes from the other device or from the editor.
     const onFocus = () => pull();
     const onVisible = () => document.visibilityState === "visible" && pull();
