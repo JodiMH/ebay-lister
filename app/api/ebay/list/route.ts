@@ -17,6 +17,7 @@ type Body = {
   returnPolicyId: string;
   merchantLocationKey: string;
   publish: boolean;
+  bestOffer?: boolean;
   offerId?: string;
 };
 
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
         fulfillmentPolicyId: b.fulfillmentPolicyId,
         paymentPolicyId: b.paymentPolicyId,
         returnPolicyId: b.returnPolicyId,
+        bestOfferTerms: { bestOfferEnabled: b.bestOffer !== false },
       },
       pricingSummary: { price: { value: b.price.toFixed(2), currency: "USD" } },
       merchantLocationKey: b.merchantLocationKey,

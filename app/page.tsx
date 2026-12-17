@@ -127,6 +127,7 @@ export default function Home() {
   const [condition, setCondition] = useState("");
   const [condDesc, setCondDesc] = useState("");
   const [sku, setSku] = useState("");
+  const [bestOffer, setBestOffer] = useState(true);
   const [offerId, setOfferId] = useState<string | undefined>();
   const [result, setResult] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -286,6 +287,7 @@ export default function Home() {
           returnPolicyId: prefs.returns,
           merchantLocationKey: prefs.location,
           publish,
+          bestOffer,
           offerId,
         }),
       }).then((r) => r.json());
@@ -521,6 +523,11 @@ export default function Home() {
                     <input value={sku} onChange={(e) => setSku(e.target.value)} />
                   </div>
                 </div>
+
+                <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
+                  <input type="checkbox" style={{ width: "auto" }} checked={bestOffer} onChange={(e) => setBestOffer(e.target.checked)} />
+                  Accept offers (Best Offer)
+                </label>
 
                 <label>Category</label>
                 <div className="row">
