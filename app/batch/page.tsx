@@ -52,6 +52,7 @@ export default function BatchPage() {
     if (dirty.current || saving.current) return;
     try {
       const r = await fetchBatch();
+      setSync((x) => (x === "idle" || x === "saved" ? "saved" : x));
       if (r.updatedAt !== updatedAt.current) {
         updatedAt.current = r.updatedAt;
         setBatch(withLocalThumbs(r.batch));
@@ -241,7 +242,7 @@ export default function BatchPage() {
       <h1>
         Batch listing{" "}
         <span className={sync === "error" ? "err" : "muted"} style={{ fontSize: 13, fontWeight: 400 }}>
-          {sync === "saving" ? "Saving to your account..." : sync === "saved" ? "✓ Saved to your account" : sync === "error" ? "Not saved" : ""}
+          {sync === "saving" ? "Saving to your account..." : sync === "saved" ? "✓ Synced with your account" : sync === "error" ? "Not saved" : "Connecting..."}
         </span>
       </h1>
       <p className="sub">
