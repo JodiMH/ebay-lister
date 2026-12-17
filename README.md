@@ -7,7 +7,9 @@ Drop photos of an item, Claude authenticates it and writes the listing in your r
 1. Photos are shrunk in the browser to 1600px and uploaded to Vercel Blob.
 2. `/api/generate` sends the photo URLs and your notes to Claude (Opus 5.5) with your listing rules (`lib/prompt.ts`) and web search for sold comps.
 3. You review: title (SEO-Classic or Trend-Aware), description, keywords, price, eBay category, item specifics, condition.
-4. `/api/ebay/list` creates the inventory item and offer through the eBay Inventory API, and publishes it if you click **Publish live**.
+4. **Publish live** lists it through eBay's Trading API as a normal fixed-price listing, editable in Seller Hub. **Save for later** keeps it in the app (Vercel Blob) on the Saved for later page (/saved). These are not Seller Hub drafts; eBay doesn't let outside apps create those.
+
+Early listings made with the Inventory API can't be revised in Seller Hub. /saved has a "Move to Seller Hub" button that ends and relists them as normal listings.
 
 The whole app is behind a sign-in page that checks `APP_PASSWORD`. You stay signed in for a year on each device; changing the password signs everyone out.
 
@@ -45,7 +47,5 @@ Create a key at https://console.anthropic.com (Settings > API keys) and add bill
 To test without touching your real store, use sandbox keys and `EBAY_ENV=sandbox`.
 
 ## Notes
-- "Save for later (not live)" creates an unpublished eBay offer. eBay does not show these in Seller Hub drafts (outside apps cannot create Seller Hub drafts); find and publish them on the app's Saved for later page (/saved).
-- Listings created through the Inventory API are best edited through the API; some edits in Seller Hub may be limited.
 - iPhone HEIC photos work in Safari; in Chrome, export to JPEG first.
 - Edit `lib/prompt.ts` to change the listing rules.

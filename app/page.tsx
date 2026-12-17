@@ -279,8 +279,8 @@ export default function Home() {
       if (batchItemId) updateBatchItem(batchItemId, { status: r.status === "published" ? "published" : "saved", ebayUrl: r.url });
       setResult(
         r.status === "published"
-          ? `Live on eBay: <a href="${r.url}" target="_blank">${r.url}</a>`
-          : `Saved for later (SKU ${sku}). It is not in Seller Hub drafts; find it under <a href="/saved">Saved for later</a> in this app, or click Publish live now.`,
+          ? `Live on eBay, and you can edit it in Seller Hub: <a href="${r.url}" target="_blank">${r.url}</a>`
+          : `Saved for later (SKU ${sku}). Find it under <a href="/saved">Saved for later</a> in this app, or click Publish live now.`,
       );
     } catch (e) {
       setError((e as Error).message);

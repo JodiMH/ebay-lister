@@ -2,76 +2,129 @@
 
 import { useEffect, useState } from "react";
 
-type Saved = { sku: string; offerId: string; title: string; image?: string; price?: string };
+type Row = {
+  kind: "saved" | "appManaged";
+  sku: string;
+  offerId?: string;
+  title: string;
+  image?: string;
+  price?: string;
+  live?: boolean;
+};
+
+const key = (r: Row) => `${r.kind}:${r.offerId ?? r.sku}`;
 
 export default function SavedPage() {
-  const [items, setItems] = useState<Saved[] | null>(null);
+  const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [live, setLive] = useState<Record<string, string>>({});
+  const [done, setDone] = useState<Record<string, string>>({});
 
-  async function load() {
-    setError(null);
-    const r = await fetch("/api/ebay/saved").then((r) => r.json());
-    if (r.error) setError(r.error);
-    else setItems(r.items);
-  }
   useEffect(() => {
-    load();
+    fetch("/api/ebay/saved")
+      .then((r) => r.json())
+      .then((r) => (r.error ? setError(r.error) : setRows(r.items)));
   }, []);
 
-  async function act(it: Saved, action: "publish" | "remove") {
-    const q =
-      action === "publish"
-        ? `Publish "${it.title}" live on eBay at $${it.price}?`
-        : `Remove "${it.title}" from the saved list? This can't be undone.`;
+  async function act(r: Row, action: "publish" | "remove" | "move") {
+    const q = {
+      publish: `Publish "${r.title}" live on eBay at $${r.price}?`,
+      remove: `Remove "${r.title}"? This can't be undone.`,
+      move: `Move "${r.title}" so you can edit it in Seller Hub?\n\nThis ends the current listing and lists it again right away with the same details. It gets a new item number, and any watchers on the old one are lost.`,
+    }[action];
     if (!confirm(q)) return;
-    setBusy(it.offerId);
+    setBusy(key(r));
     setError(null);
-    const r = await fetch("/api/ebay/saved", { method: "POST", body: JSON.stringify({ action, offerId: it.offerId, sku: it.sku }) }).then((r) =>
-      r.json(),
-    );
+    const res = await fetch("/api/ebay/saved", {
+      method: "POST",
+      body: JSON.stringify({ action, kind: r.kind, sku: r.sku, offerId: r.offerId }),
+    }).then((x) => x.json());
     setBusy(null);
-    if (r.error) return setError(r.error);
-    if (action === "publish") setLive({ ...live, [it.offerId]: r.url });
-    else setItems((x) => x?.filter((y) => y.offerId !== it.offerId) ?? null);
+    if (res.error) return setError(res.error);
+    if (action === "remove") setRows((x) => x?.filter((y) => key(y) !== key(r)) ?? null);
+    else setDone({ ...done, [key(r)]: res.url });
   }
+
+  const saved = rows?.filter((r) => r.kind === "saved") ?? [];
+  const managed = rows?.filter((r) => r.kind === "appManaged") ?? [];
+
+  const card = (r: Row, actions: React.ReactNode) => (
+    <section className="card row" key={key(r)} style={{ alignItems: "center" }}>
+      {r.image && <img src={r.image} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8 }} />}
+      <div style={{ flex: 1, minWidth: 200 }}>
+        <b>{r.title}</b>
+        <div className="muted">
+          ${r.price} · SKU {r.sku}
+        </div>
+      </div>
+      {done[key(r)] ? (
+        <a className="ok" href={done[key(r)]} target="_blank">
+          Live on eBay (editable in Seller Hub)
+        </a>
+      ) : busy === key(r) ? (
+        <span className="muted">Working...</span>
+      ) : (
+        <div className="row">{actions}</div>
+      )}
+    </section>
+  );
 
   return (
     <main>
       <h1>Saved for later</h1>
       <p className="sub">
-        Listings you saved but haven&apos;t published. eBay keeps them, but they don&apos;t appear in Seller Hub drafts.{" "}
         <a href="/">New listing</a> · <a href="/batch">Batch</a>
       </p>
       {error && <p className="err">{error}</p>}
-      {!items && !error && <p className="muted">Loading from eBay...</p>}
-      {items?.length === 0 && <p className="muted">Nothing saved right now.</p>}
-      {items?.map((it) => (
-        <section className="card row" key={it.offerId} style={{ alignItems: "center" }}>
-          {it.image && <img src={it.image} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8 }} />}
-          <div style={{ flex: 1, minWidth: 200 }}>
-            <b>{it.title}</b>
-            <div className="muted">
-              ${it.price} · SKU {it.sku}
-            </div>
-          </div>
-          {live[it.offerId] ? (
-            <a className="ok" href={live[it.offerId]} target="_blank">
-              Live on eBay
-            </a>
-          ) : (
-            <div className="row">
-              <button className="primary" disabled={!!busy} onClick={() => act(it, "publish")}>
-                Publish live
-              </button>
-              <button disabled={!!busy} onClick={() => act(it, "remove")}>
-                Remove
-              </button>
-            </div>
+      {!rows && !error && <p className="muted">Loading...</p>}
+
+      {rows && (
+        <>
+          <h2>Not published yet ({saved.length})</h2>
+          {saved.length === 0 && <p className="muted">Nothing saved right now.</p>}
+          {saved.map((r) =>
+            card(
+              r,
+              <>
+                <button className="primary" disabled={!!busy} onClick={() => act(r, "publish")}>
+                  Publish live
+                </button>
+                <button disabled={!!busy} onClick={() => act(r, "remove")}>
+                  Remove
+                </button>
+              </>,
+            ),
           )}
-        </section>
-      ))}
+
+          {managed.length > 0 && (
+            <>
+              <h2 style={{ marginTop: 24 }}>Older listings Seller Hub can&apos;t edit ({managed.length})</h2>
+              <p className="muted">
+                These were made before the app switched to normal listings. Move them once and you can edit them in Seller Hub.
+              </p>
+              {managed.map((r) =>
+                card(
+                  r,
+                  r.live ? (
+                    <button className="primary" disabled={!!busy} onClick={() => act(r, "move")}>
+                      Move to Seller Hub
+                    </button>
+                  ) : (
+                    <>
+                      <button className="primary" disabled={!!busy} onClick={() => act(r, "publish")}>
+                        Publish live
+                      </button>
+                      <button disabled={!!busy} onClick={() => act(r, "remove")}>
+                        Remove
+                      </button>
+                    </>
+                  ),
+                ),
+              )}
+            </>
+          )}
+        </>
+      )}
     </main>
   );
 }
