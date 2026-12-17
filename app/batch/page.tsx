@@ -262,6 +262,20 @@ export default function BatchPage() {
     setBatch((b) => ({ photos: [], items: [], cleared: [...(b.cleared ?? []), ...b.photos.map((p) => p.id), ...b.items.map((i) => i.id)].slice(-2000) }));
   }
 
+  // Deletes one item and its stored photos from the app. Anything already on eBay stays on eBay.
+  async function removeItem(item: BatchItem) {
+    const onEbay = item.status === "published" || item.status === "scheduled";
+    if (!confirm(`Delete "${item.label}" and its ${item.photoIds.length} photos from this app?${onEbay ? "\n\nThe eBay listing is not affected." : "\n\nThis can't be undone."}`)) return;
+    const ids = new Set(item.photoIds);
+    const urls = batch.photos.filter((p) => ids.has(p.id)).flatMap((p) => [p.url, p.thumbUrl]).filter((u): u is string => !!u);
+    setBatch((b) => ({
+      photos: b.photos.filter((p) => !ids.has(p.id)),
+      items: b.items.filter((i) => i.id !== item.id),
+      cleared: [...(b.cleared ?? []), ...ids, item.id].slice(-2000),
+    }));
+    await fetch("/api/photo/delete", { method: "POST", body: JSON.stringify({ urls }) }).catch(() => {});
+  }
+
   // Takes out items that are live or scheduled on eBay and deletes their stored photos.
   // eBay keeps its own copy of listing photos, so the listings aren't affected.
   async function clearListed() {
@@ -452,11 +466,17 @@ export default function BatchPage() {
                       {item.listing ? "Review and send to eBay" : "Open in editor"}
                     </button>
                   )}
+                  {item.status === "generating" && (
+                    <button onClick={() => patchItem(item.id, { status: "new", error: undefined })}>Stuck? Start over</button>
+                  )}
                   {item.ebayUrl && (
                     <a href={item.ebayUrl} target="_blank">
                       View on eBay
                     </a>
                   )}
+                  <button style={{ marginLeft: "auto" }} onClick={() => removeItem(item)}>
+                    Delete item
+                  </button>
                 </div>
               </section>
             );
