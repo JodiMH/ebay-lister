@@ -117,19 +117,32 @@ export default function Home() {
   function savePrefs(p: Prefs) {
     setPrefs(p);
     localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+    // Also save to the account so every device uses the same defaults.
+    fetch("/api/prefs", { method: "POST", body: JSON.stringify(p) }).catch(() => {});
   }
 
   async function loadSetup() {
-    const s: Setup = await fetch("/api/ebay/setup").then((r) => r.json());
+    const [s, server]: [Setup, { prefs: Partial<Prefs> | null }] = await Promise.all([
+      fetch("/api/ebay/setup").then((r) => r.json()),
+      fetch("/api/prefs")
+        .then((r) => r.json())
+        .catch(() => ({ prefs: null })),
+    ]);
+    if (server.prefs) {
+      // Account-wide defaults win over this device's older choices (blank values don't override).
+      const filled = Object.fromEntries(Object.entries(server.prefs).filter(([, v]) => v !== "" && v != null));
+      setPrefs((p) => ({ ...p, ...filled }));
+    }
     setSetup(s);
     if (s.connected && pendingListing.current) {
       const l = pendingListing.current;
       pendingListing.current = null;
       searchCategories(l.ebay.category_query, l);
     }
-    // Default to the only option when there is just one.
+    // Keep saved choices that still exist on eBay; default to the only option when there is just one.
     setPrefs((p) => {
-      const pick = (cur: string, list?: Opt[]) => cur || (list?.length === 1 ? list[0].id : "");
+      const pick = (cur: string, list?: Opt[]) =>
+        cur && (!list || list.some((o) => o.id === cur)) ? cur : list?.length === 1 ? list[0].id : "";
       const next = {
         ...p,
         fulfillment: pick(p.fulfillment, s.fulfillment),
@@ -314,7 +327,9 @@ export default function Home() {
       </p>
 
       <details className="card" open={!settingsDone}>
-        <summary>eBay settings {settingsDone ? <span className="ok">✓ ready</span> : <span className="flag">needs setup</span>}</summary>
+        <summary>
+          eBay settings (defaults for every listing) {settingsDone ? <span className="ok">✓ ready</span> : <span className="flag">needs setup</span>}
+        </summary>
         {!setup && <p className="muted">Checking eBay connection...</p>}
         {setup && !setup.connected && (
           <p>
@@ -497,6 +512,13 @@ export default function Home() {
 
           <section className="card">
             <h2>4. Send to eBay</h2>
+            {settingsDone && (
+              <p className="muted" style={{ marginTop: -6 }}>
+                Using your defaults: shipping <b>{policyName(setup?.fulfillment, prefs.fulfillment)}</b>, returns{" "}
+                <b>{policyName(setup?.returns, prefs.returns)}</b>, payment <b>{policyName(setup?.payment, prefs.payment)}</b>. Change them in
+                eBay settings at the top.
+              </p>
+            )}
             {!setup?.connected ? (
               <p className="muted">Connect eBay in settings above to send this listing.</p>
             ) : (
@@ -601,6 +623,10 @@ export default function Home() {
       )}
     </main>
   );
+}
+
+function policyName(list: Opt[] | undefined, id: string) {
+  return list?.find((o) => o.id === id)?.name ?? "not set";
 }
 
 function pctHint(pct: string | undefined, price: string) {
