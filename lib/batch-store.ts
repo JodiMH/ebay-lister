@@ -123,7 +123,7 @@ export function skuFrom(box?: string | null, item?: string | null): string | nul
   const b = clean(box);
   if (!b) return null;
   const i = clean(item) || Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `B${b}-${i}`;
+  return `${b}-${i}`;
 }
 
 // Start time for a scheduled listing: 9 AM local time on the chosen day (yyyy-mm-dd),
