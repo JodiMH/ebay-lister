@@ -1,22 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { COOKIE, sessionValue } from "@/lib/auth";
 
-// Password-protects the whole app with HTTP basic auth (any username, APP_PASSWORD as password).
-export function proxy(req: NextRequest) {
-  const password = process.env.APP_PASSWORD?.trim();
-  if (!password) {
-    return new NextResponse("Set APP_PASSWORD in Vercel environment variables first.", { status: 500 });
+// Everything except the sign-in page, privacy page and static files needs the app password.
+export async function proxy(req: NextRequest) {
+  const password = process.env.APP_PASSWORD;
+  if (!password?.trim()) {
+    return new NextResponse("Set APP_PASSWORD in Vercel environment variables, then redeploy.", { status: 500 });
   }
-  const header = req.headers.get("authorization") ?? "";
-  const [scheme, encoded] = header.split(" ");
-  if (scheme === "Basic" && encoded) {
-    const decoded = atob(encoded);
-    const given = decoded.slice(decoded.indexOf(":") + 1);
-    if (given.trim() === password) return NextResponse.next();
+  const cookie = req.cookies.get(COOKIE)?.value;
+  if (cookie && cookie === (await sessionValue(password))) return NextResponse.next();
+
+  if (req.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Signed out. Reload the page and sign in." }, { status: 401 });
   }
-  return new NextResponse("Password required", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="eBay Lister"' },
-  });
+  const login = new URL("/login", req.url);
+  login.searchParams.set("next", req.nextUrl.pathname + req.nextUrl.search);
+  return NextResponse.redirect(login);
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|privacy).*)"] };
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|privacy|login|api/login).*)"],
+};

@@ -9,7 +9,7 @@ Drop photos of an item, Claude authenticates it and writes the listing in your r
 3. You review: title (SEO-Classic or Trend-Aware), description, keywords, price, eBay category, item specifics, condition.
 4. `/api/ebay/list` creates the inventory item and offer through the eBay Inventory API, and publishes it if you click **Publish live**.
 
-The whole app is behind a password (`APP_PASSWORD`).
+The whole app is behind a sign-in page that checks `APP_PASSWORD`. You stay signed in for a year on each device; changing the password signs everyone out.
 
 ## One-time setup
 
