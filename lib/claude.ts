@@ -3,16 +3,20 @@ import { LISTING_RULES, OUTPUT_CONTRACT } from "./prompt";
 import { ListingSchema, type Listing } from "./listing-schema";
 import { readPhoto, type Photo } from "./photos";
 
-const MODEL = "claude-opus-5-5";
+export const MODEL = "claude-opus-5-5";
+
+export function makeClient() {
+  const apiKey = process.env.ANTHROPIC_API_KEY?.replace(/\s+/g, "");
+  if (!apiKey) throw new Error("ANTHROPIC_API_KEY is missing in Vercel environment variables.");
+  if (!apiKey.startsWith("sk-ant-")) throw new Error("ANTHROPIC_API_KEY doesn't look like an Anthropic key (it should start with sk-ant-).");
+  return new Anthropic({ apiKey });
+}
 
 export async function generateListing(
   photos: Photo[],
   notes: string,
 ): Promise<{ listing: Listing; usage: { input: number; output: number; searches: number } }> {
-  const apiKey = process.env.ANTHROPIC_API_KEY?.replace(/\s+/g, "");
-  if (!apiKey) throw new Error("ANTHROPIC_API_KEY is missing in Vercel environment variables.");
-  if (!apiKey.startsWith("sk-ant-")) throw new Error("ANTHROPIC_API_KEY doesn't look like an Anthropic key (it should start with sk-ant-).");
-  const client = new Anthropic({ apiKey });
+  const client = makeClient();
 
   const images = await Promise.all(
     photos.map(async (p): Promise<Anthropic.Beta.BetaImageBlockParam> =>

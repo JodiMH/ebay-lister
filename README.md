@@ -11,6 +11,15 @@ Drop photos of an item, Claude authenticates it and writes the listing in your r
 
 The whole app is behind a sign-in page that checks `APP_PASSWORD`. You stay signed in for a year on each device; changing the password signs everyone out.
 
+## Batch mode (/batch)
+
+1. Drop photos of many items at once (up to 200).
+2. **Sort into items**: Claude looks at small thumbnails and groups photos by item. Fix mistakes with the "Move to..." menu under each photo.
+3. Add notes per item, then **Write listings** (two at a time).
+4. **Review and send to eBay** opens each item in the editor. Status comes back to the batch page.
+
+The batch is kept in the browser on that device until you clear it.
+
 ## One-time setup
 
 ### 1. eBay developer keys

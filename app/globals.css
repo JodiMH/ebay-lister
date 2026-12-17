@@ -30,3 +30,4 @@ button:disabled { opacity:.5; cursor:default; }
 .aspect.req label::after { content:" *"; color:#b00020; }
 details summary { cursor:pointer; font-weight:600; }
 .thumbs .star { top:auto; bottom:2px; left:2px; right:auto; background:rgba(255,255,255,.9); }
+.thumbs select { width: 88px; }

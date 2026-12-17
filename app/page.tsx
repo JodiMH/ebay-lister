@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Listing } from "@/lib/listing-schema";
+import { shrink, uploadPhoto } from "@/lib/client-photos";
+import { PREFILL_KEY, updateBatchItem, type Prefill } from "@/lib/batch-store";
 
 type Opt = { id: string; name: string };
 type Setup = { connected: boolean; error?: string; fulfillment?: Opt[]; payment?: Opt[]; returns?: Opt[]; locations?: Opt[] };
@@ -11,48 +13,6 @@ type Photo = { id: string; preview: string; url?: string; access?: "public" | "p
 type Prefs = { fulfillment: string; payment: string; returns: string; location: string; autoAcceptPct?: string; autoDeclinePct?: string };
 
 const PREFS_KEY = "ebay-lister-prefs";
-
-// Shrinks a photo to at most 1600px on the long side as a JPEG before upload.
-// Transparent areas (from background removal) become white, the eBay standard.
-// Also scores how "background removed" it looks: share of edge pixels that are transparent or plain white.
-async function shrink(file: File): Promise<{ blob: Blob; bgScore: number }> {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  const w = Math.round(bmp.width * scale);
-  const h = Math.round(bmp.height * scale);
-
-  const probe = document.createElement("canvas");
-  probe.width = w;
-  probe.height = h;
-  const pctx = probe.getContext("2d", { willReadFrequently: true })!;
-  pctx.drawImage(bmp, 0, 0, w, h);
-  const px = pctx.getImageData(0, 0, w, h).data;
-  const band = Math.max(2, Math.round(Math.min(w, h) * 0.03));
-  let edge = 0;
-  let clean = 0;
-  const step = Math.max(1, Math.round(Math.max(w, h) / 400));
-  for (let y = 0; y < h; y += step) {
-    for (let x = 0; x < w; x += step) {
-      if (x >= band && x < w - band && y >= band && y < h - band) continue;
-      const i = (y * w + x) * 4;
-      edge++;
-      const [r, g, b, a] = [px[i], px[i + 1], px[i + 2], px[i + 3]];
-      if (a < 20 || (r > 238 && g > 238 && b > 238)) clean++;
-    }
-  }
-
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(bmp, 0, 0, w, h);
-  const blob = await new Promise<Blob>((res, rej) =>
-    canvas.toBlob((b) => (b ? res(b) : rej(new Error("Could not read photo"))), "image/jpeg", 0.88),
-  );
-  return { blob, bgScore: edge ? clean / edge : 0 };
-}
 
 function esc(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -109,6 +69,8 @@ export default function Home() {
   const [zip, setZip] = useState("");
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [mainId, setMainId] = useState<string | null>(null);
+  const [batchItemId, setBatchItemId] = useState<string | null>(null);
+  const pendingListing = useRef<Listing | null>(null);
   const [over, setOver] = useState(false);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -135,6 +97,20 @@ export default function Home() {
   useEffect(() => {
     const saved = localStorage.getItem(PREFS_KEY);
     if (saved) setPrefs((p) => ({ ...p, ...JSON.parse(saved) }));
+    // Opened from a batch: load that item's photos (and listing, if already written).
+    const pre = sessionStorage.getItem(PREFILL_KEY);
+    if (pre) {
+      sessionStorage.removeItem(PREFILL_KEY);
+      const f = JSON.parse(pre) as Prefill;
+      setBatchItemId(f.batchItemId);
+      setPhotos(f.photos.map((p) => ({ id: p.id, preview: p.preview, url: p.url, access: p.access, bgScore: p.bgScore })));
+      setMainId(f.mainId ?? null);
+      setNotes(f.notes);
+      if (f.listing) {
+        applyListing(f.listing, f.usage ?? null);
+        pendingListing.current = f.listing;
+      }
+    }
     loadSetup();
   }, []);
 
@@ -146,6 +122,11 @@ export default function Home() {
   async function loadSetup() {
     const s: Setup = await fetch("/api/ebay/setup").then((r) => r.json());
     setSetup(s);
+    if (s.connected && pendingListing.current) {
+      const l = pendingListing.current;
+      pendingListing.current = null;
+      searchCategories(l.ebay.category_query, l);
+    }
     // Default to the only option when there is just one.
     setPrefs((p) => {
       const pick = (cur: string, list?: Opt[]) => cur || (list?.length === 1 ? list[0].id : "");
@@ -177,13 +158,7 @@ export default function Home() {
       try {
         const { blob, bgScore } = await shrink(file);
         setPhotos((p) => p.map((x) => (x.id === id ? { ...x, bgScore } : x)));
-        const r = await fetch(`/api/photo?name=${encodeURIComponent(file.name.replace(/\.[^.]+$/, ""))}`, {
-          method: "POST",
-          headers: { "Content-Type": "image/jpeg" },
-          body: blob,
-        });
-        const res = await r.json().catch(() => ({ error: `Upload failed (${r.status})` }));
-        if (!r.ok || res.error) throw new Error(res.error ?? `Upload failed (${r.status})`);
+        const res = await uploadPhoto(file.name, blob);
         setPhotos((p) => p.map((x) => (x.id === id ? { ...x, url: res.url, access: res.access } : x)));
       } catch (e) {
         const msg = /heic|heif/i.test(file.name)
@@ -213,21 +188,26 @@ export default function Home() {
       }).then((r) => r.json());
       if (r.error) throw new Error(r.error);
       const l: Listing = r.listing;
-      setListing(l);
-      setUsage(r.usage);
-      setTitle(l.titles.seo_classic);
-      setDesc(descriptionHtml(l));
-      setPrice(String(l.ebay.suggested_price));
-      setCondition(l.ebay.condition);
-      setCondDesc(l.ebay.condition_description);
-      setSku(`EL-${new Date().toISOString().slice(2, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`);
-      setCatQuery(l.ebay.category_query);
+      applyListing(l, r.usage);
+      if (batchItemId) updateBatchItem(batchItemId, { listing: l, usage: r.usage, status: "ready", error: undefined });
       if (setup?.connected) await searchCategories(l.ebay.category_query, l);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(null);
     }
+  }
+
+  function applyListing(l: Listing, u: { input: number; output: number; searches: number } | null) {
+    setListing(l);
+    setUsage(u);
+    setTitle(l.titles.seo_classic);
+    setDesc(descriptionHtml(l));
+    setPrice(String(l.ebay.suggested_price));
+    setCondition(l.ebay.condition);
+    setCondDesc(l.ebay.condition_description);
+    setSku(`EL-${new Date().toISOString().slice(2, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`);
+    setCatQuery(l.ebay.category_query);
   }
 
   async function searchCategories(q: string, l = listing) {
@@ -296,6 +276,7 @@ export default function Home() {
       }).then((r) => r.json());
       if (r.error) throw new Error(r.error);
       setOfferId(r.offerId);
+      if (batchItemId) updateBatchItem(batchItemId, { status: r.status === "published" ? "published" : "saved", ebayUrl: r.url });
       setResult(
         r.status === "published"
           ? `Live on eBay: <a href="${r.url}" target="_blank">${r.url}</a>`
@@ -309,6 +290,7 @@ export default function Home() {
   }
 
   function reset() {
+    setBatchItemId(null);
     setPhotos([]);
     setMainId(null);
     setNotes("");
@@ -326,7 +308,10 @@ export default function Home() {
   return (
     <main>
       <h1>eBay Lister</h1>
-      <p className="sub">Drop photos of one item. Claude authenticates it, writes the listing, and sends it to eBay.</p>
+      <p className="sub">
+        Drop photos of one item. Claude authenticates it, writes the listing, and sends it to eBay.{" "}
+        {batchItemId ? <a href="/batch">← Back to batch</a> : <a href="/batch">Have lots of items? Use batch mode</a>}
+      </p>
 
       <details className="card" open={!settingsDone}>
         <summary>eBay settings {settingsDone ? <span className="ok">✓ ready</span> : <span className="flag">needs setup</span>}</summary>
