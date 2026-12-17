@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { currentRefreshToken, ebay, MARKETPLACE } from "@/lib/ebay";
+import { getStoreCategories } from "@/lib/trading";
 
 // Lists the seller's business policies and inventory locations for the settings panel.
 export async function GET() {
@@ -11,12 +12,14 @@ export async function GET() {
       ebay(`/sell/account/v1/return_policy?marketplace_id=${MARKETPLACE}`),
       ebay(`/sell/inventory/v1/location?limit=100`),
     ]);
+    const storeCategories = await getStoreCategories().catch(() => []);
     return NextResponse.json({
       connected: true,
       fulfillment: (f.fulfillmentPolicies ?? []).map((x: any) => ({ id: x.fulfillmentPolicyId, name: x.name })),
       payment: (p.paymentPolicies ?? []).map((x: any) => ({ id: x.paymentPolicyId, name: x.name })),
       returns: (r.returnPolicies ?? []).map((x: any) => ({ id: x.returnPolicyId, name: x.name })),
       locations: (l.locations ?? []).map((x: any) => ({ id: x.merchantLocationKey, name: x.name ?? x.merchantLocationKey })),
+      storeCategories,
     });
   } catch (e) {
     return NextResponse.json({ connected: true, error: (e as Error).message });

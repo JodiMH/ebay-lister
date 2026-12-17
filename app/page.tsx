@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Listing } from "@/lib/listing-schema";
 import { readJson, shrink, uploadPhoto } from "@/lib/client-photos";
+import { pickStoreCategory } from "@/lib/store-category";
 import { PREFILL_KEY, defaultScheduleDay, scheduleBounds, scheduleIso, skuFrom, updateBatchItem, type Prefill } from "@/lib/batch-store";
 
 type Opt = { id: string; name: string };
-type Setup = { connected: boolean; error?: string; fulfillment?: Opt[]; payment?: Opt[]; returns?: Opt[]; locations?: Opt[] };
+type Setup = { connected: boolean; error?: string; fulfillment?: Opt[]; payment?: Opt[]; returns?: Opt[]; locations?: Opt[]; storeCategories?: Opt[] };
 type Aspect = { name: string; required: boolean; usage?: string; multi: boolean; values: string[] };
 type Condition = { id: string; enum: string; label: string };
 type Photo = { id: string; preview: string; url?: string; access?: "public" | "private"; error?: string; bgScore?: number };
@@ -85,6 +86,8 @@ export default function Home() {
   const [cats, setCats] = useState<{ id: string; name: string; path: string }[]>([]);
   const [catQuery, setCatQuery] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [storeCat, setStoreCat] = useState("");
+  const storeCatManual = useRef(false);
   const [aspects, setAspects] = useState<Aspect[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [conditions, setConditions] = useState<Condition[]>([]);
@@ -98,6 +101,12 @@ export default function Home() {
     setScheduleDay(defaultScheduleDay());
     setBounds(scheduleBounds());
   }, []);
+  // Store category follows the eBay category unless you pick one yourself.
+  useEffect(() => {
+    if (storeCatManual.current || !setup?.storeCategories?.length) return;
+    const c = cats.find((x) => x.id === categoryId);
+    if (c) setStoreCat(pickStoreCategory(`${c.path} > ${c.name}`, setup.storeCategories));
+  }, [categoryId, cats, setup]);
   const [offerId, setOfferId] = useState<string | undefined>();
   const [result, setResult] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -230,6 +239,7 @@ export default function Home() {
   }
 
   function applyListing(l: Listing, u: { input: number; output: number; searches: number } | null) {
+    storeCatManual.current = false;
     setListing(l);
     setUsage(u);
     setTitle(l.titles.seo_classic);
@@ -308,6 +318,7 @@ export default function Home() {
           conditionDescription: condDesc,
           photos: ready.map((p) => ({ url: p.url, access: p.access })),
           categoryId,
+          storeCategoryId: storeCat || null,
           price: Number(price),
           fulfillmentPolicyId: prefs.fulfillment,
           paymentPolicyId: prefs.payment,
@@ -610,6 +621,26 @@ export default function Home() {
                     </option>
                   ))}
                 </select>
+
+                {!!setup?.storeCategories?.length && (
+                  <>
+                    <label>Store category</label>
+                    <select
+                      value={storeCat}
+                      onChange={(e) => {
+                        storeCatManual.current = true;
+                        setStoreCat(e.target.value);
+                      }}
+                    >
+                      <option value="">None</option>
+                      {setup.storeCategories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
 
                 <div className="grid">
                   <div>

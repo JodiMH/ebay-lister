@@ -27,6 +27,7 @@ export type ClassicListing = {
   autoDeclinePct?: number | null;
   // ISO time. When set, eBay holds the listing in Seller Hub > Listings > Scheduled until then.
   scheduleAt?: string | null;
+  storeCategoryId?: string | null;
 };
 
 async function call(name: string, inner: string) {
@@ -81,6 +82,7 @@ function itemXml(l: ClassicListing, where: { postal: string; country: string }) 
 <PostalCode>${x(where.postal)}</PostalCode>
 <Quantity>1</Quantity>
 <ListingType>FixedPriceItem</ListingType>
+${l.storeCategoryId ? `<Storefront><StoreCategoryID>${x(l.storeCategoryId)}</StoreCategoryID></Storefront>` : ""}
 <ListingDuration>GTC</ListingDuration>
 ${l.scheduleAt ? `<ScheduleTime>${x(l.scheduleAt)}</ScheduleTime>` : ""}
 ${conditionId ? `<ConditionID>${conditionId}</ConditionID>` : ""}
@@ -122,4 +124,15 @@ export function checkSchedule(iso?: string | null) {
   if (t < now + 15 * 60_000) throw new Error("Pick a start time at least 15 minutes from now.");
   if (t > now + 21 * 86_400_000) throw new Error("eBay only allows scheduling up to 3 weeks ahead. Pick an earlier date.");
   return new Date(t).toISOString();
+}
+
+// The seller's own eBay store categories (Seller Hub > Store > Store categories).
+export async function getStoreCategories(): Promise<{ id: string; name: string }[]> {
+  const text = await call("GetStore", "<LevelLimit>3</LevelLimit>");
+  const out: { id: string; name: string }[] = [];
+  for (const m of text.matchAll(/<CategoryID>(\d+)<\/CategoryID>\s*<Name>([\s\S]*?)<\/Name>/g)) {
+    const name = m[2].replace(/&amp;/g, "&").replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+    if (!out.some((c) => c.id === m[1])) out.push({ id: m[1], name });
+  }
+  return out;
 }

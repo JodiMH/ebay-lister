@@ -20,6 +20,7 @@ export type SavedListing = {
   bestOffer?: boolean;
   autoAcceptPct?: number | null;
   autoDeclinePct?: number | null;
+  storeCategoryId?: string | null;
   savedAt?: string;
 };
 
