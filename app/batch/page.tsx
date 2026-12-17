@@ -18,7 +18,7 @@ const STATUS: Record<BatchItem["status"], string> = {
   generating: "Claude is writing...",
   ready: "Listing ready to review",
   error: "Failed",
-  saved: "Saved to eBay (not live)",
+  saved: "Saved for later (not live)",
   published: "Live on eBay",
 };
 
@@ -173,7 +173,7 @@ export default function BatchPage() {
     <main>
       <h1>Batch listing</h1>
       <p className="sub">
-        Drop photos of many items at once. Claude sorts them into items and writes each listing. <a href="/">Single item</a>
+        Drop photos of many items at once. Claude sorts them into items and writes each listing. <a href="/">Single item</a> · <a href="/saved">Saved for later</a>
       </p>
 
       <section className="card">

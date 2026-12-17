@@ -240,7 +240,7 @@ export default function Home() {
 
   async function sendToEbay(publish: boolean) {
     if (publish && !confirm(`Publish "${title}" live on eBay at $${price}?`)) return;
-    setBusy(publish ? "Publishing to eBay..." : "Saving to eBay...");
+    setBusy(publish ? "Publishing to eBay..." : "Saving for later...");
     setError(null);
     setResult(null);
     try {
@@ -280,7 +280,7 @@ export default function Home() {
       setResult(
         r.status === "published"
           ? `Live on eBay: <a href="${r.url}" target="_blank">${r.url}</a>`
-          : `Saved to eBay as an unpublished offer (SKU ${sku}). Click Publish when you're ready.`,
+          : `Saved for later (SKU ${sku}). It is not in Seller Hub drafts; find it under <a href="/saved">Saved for later</a> in this app, or click Publish live now.`,
       );
     } catch (e) {
       setError((e as Error).message);
@@ -310,7 +310,7 @@ export default function Home() {
       <h1>eBay Lister</h1>
       <p className="sub">
         Drop photos of one item. Claude authenticates it, writes the listing, and sends it to eBay.{" "}
-        {batchItemId ? <a href="/batch">← Back to batch</a> : <a href="/batch">Have lots of items? Use batch mode</a>}
+        {batchItemId ? <a href="/batch">← Back to batch</a> : <a href="/batch">Have lots of items? Use batch mode</a>} · <a href="/saved">Saved for later</a>
       </p>
 
       <details className="card" open={!settingsDone}>
@@ -586,7 +586,7 @@ export default function Home() {
 
                 <div className="row" style={{ marginTop: 16 }}>
                   <button disabled={!settingsDone || !categoryId || !!busy} onClick={() => sendToEbay(false)}>
-                    Save to eBay (not live)
+                    Save for later (not live)
                   </button>
                   <button className="primary" disabled={!settingsDone || !categoryId || !!busy} onClick={() => sendToEbay(true)}>
                     Publish live

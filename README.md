@@ -45,7 +45,7 @@ Create a key at https://console.anthropic.com (Settings > API keys) and add bill
 To test without touching your real store, use sandbox keys and `EBAY_ENV=sandbox`.
 
 ## Notes
-- "Save to eBay (not live)" creates an unpublished offer. It does not appear in Seller Hub drafts; publish it from this app.
+- "Save for later (not live)" creates an unpublished eBay offer. eBay does not show these in Seller Hub drafts (outside apps cannot create Seller Hub drafts); find and publish them on the app's Saved for later page (/saved).
 - Listings created through the Inventory API are best edited through the API; some edits in Seller Hub may be limited.
 - iPhone HEIC photos work in Safari; in Chrome, export to JPEG first.
 - Edit `lib/prompt.ts` to change the listing rules.
