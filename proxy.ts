@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Password-protects the whole app with HTTP basic auth (any username, APP_PASSWORD as password).
 export function proxy(req: NextRequest) {
-  const password = process.env.APP_PASSWORD;
+  const password = process.env.APP_PASSWORD?.trim();
   if (!password) {
     return new NextResponse("Set APP_PASSWORD in Vercel environment variables first.", { status: 500 });
   }
@@ -11,7 +11,7 @@ export function proxy(req: NextRequest) {
   if (scheme === "Basic" && encoded) {
     const decoded = atob(encoded);
     const given = decoded.slice(decoded.indexOf(":") + 1);
-    if (given === password) return NextResponse.next();
+    if (given.trim() === password) return NextResponse.next();
   }
   return new NextResponse("Password required", {
     status: 401,
