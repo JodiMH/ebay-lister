@@ -117,7 +117,7 @@ export function orderedPhotos(item: BatchItem, photos: BatchPhoto[]): BatchPhoto
   return sticky ? [...ordered, sticky] : ordered;
 }
 
-// SKU (eBay Custom label) from the sticky note: "B12-3", or "B12-X7Q2" when there's no item number.
+// SKU (eBay Custom label) from the sticky note: "12-3", or "12-X7Q2" when there's no item number.
 export function skuFrom(box?: string | null, item?: string | null): string | null {
   const clean = (v?: string | null) => (v ?? "").toUpperCase().replace(/^(BOX|B)\s*#?\s*/i, "").replace(/^#/, "").replace(/[^A-Z0-9]+/g, "");
   const b = clean(box);
