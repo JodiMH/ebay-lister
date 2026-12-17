@@ -136,7 +136,7 @@ export function scheduleIso(day: string) {
 }
 
 export function defaultScheduleDay() {
-  const d = new Date(Date.now() + 20 * 86_400_000);
+  const d = new Date(Date.now() + 86_400_000); // tomorrow
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
