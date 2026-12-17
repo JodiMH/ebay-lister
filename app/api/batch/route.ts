@@ -33,9 +33,13 @@ export async function PUT(req: Request) {
   const body = JSON.stringify({ batch, updatedAt });
   const opts = { contentType: "application/json", addRandomSuffix: false, allowOverwrite: true, token: blobToken() } as const;
   try {
-    await put(PATH, body, { ...opts, access: "private" });
-  } catch {
-    await put(PATH, body, { ...opts, access: "public", cacheControlMaxAge: 60 });
+    try {
+      await put(PATH, body, { ...opts, access: "private" });
+    } catch {
+      await put(PATH, body, { ...opts, access: "public", cacheControlMaxAge: 60 });
+    }
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }
   return NextResponse.json({ updatedAt });
 }

@@ -51,7 +51,9 @@ export function previewOf(p: BatchPhoto) {
 const strip = (b: Batch): Batch => ({ ...b, photos: b.photos.map(({ thumb: _t, ...p }) => p) });
 
 export async function fetchBatch(): Promise<{ batch: Batch; updatedAt: string }> {
-  const r = await fetch("/api/batch", { cache: "no-store" }).then((x) => x.json());
+  const res = await fetch("/api/batch", { cache: "no-store" });
+  const r = await res.json().catch(() => ({ error: `Server error ${res.status}` }));
+  if (r.error) throw new Error(r.error);
   return { batch: r.batch ?? { photos: [], items: [] }, updatedAt: r.updatedAt ?? "" };
 }
 
@@ -75,7 +77,7 @@ export async function pushBatch(b: Batch, baseUpdatedAt: string): Promise<{ batc
   let batch = strip(b);
   for (let attempt = 0; attempt < 3; attempt++) {
     const r = await fetch("/api/batch", { method: "PUT", body: JSON.stringify({ batch, baseUpdatedAt }) });
-    const j = await r.json();
+    const j = await r.json().catch(() => ({ error: `Server error ${r.status}` }));
     if (r.ok) return { batch, updatedAt: j.updatedAt };
     if (r.status !== 409) throw new Error(j.error ?? `Could not save batch (${r.status})`);
     batch = mergeBatch(batch, j.batch);

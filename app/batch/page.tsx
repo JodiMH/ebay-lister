@@ -77,12 +77,16 @@ export default function BatchPage() {
   }, []);
 
   // Save changes to the account shortly after they happen.
+  const [sync, setSync] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!loaded || !dirty.current) return;
     const t = setTimeout(async () => {
-      if (saving.current) return;
+      // A save is already running: try again right after it finishes.
+      if (saving.current) return setTimeout(() => setTick((n) => n + 1), 500);
       saving.current = true;
       dirty.current = false;
+      setSync("saving");
       try {
         const r = await pushBatch(ref.current, updatedAt.current);
         updatedAt.current = r.updatedAt;
@@ -90,15 +94,19 @@ export default function BatchPage() {
         if (JSON.stringify(r.batch.items) !== JSON.stringify(ref.current.items) || r.batch.photos.length !== ref.current.photos.length) {
           setBatch(withLocalThumbs(mergeBatch(ref.current, r.batch)));
         }
+        setSync(dirty.current ? "saving" : "saved");
       } catch (e) {
         dirty.current = true;
-        setError((e as Error).message);
+        setSync("error");
+        setError(`Couldn't save the batch to your account: ${(e as Error).message}`);
+        setTimeout(() => setTick((n) => n + 1), 5000);
       } finally {
         saving.current = false;
+        if (dirty.current) setTick((n) => n + 1);
       }
     }, 800);
     return () => clearTimeout(t);
-  }, [batch, loaded]);
+  }, [batch, loaded, tick]);
 
   const update = (fn: (b: Batch) => Batch) => {
     dirty.current = true;
@@ -230,7 +238,12 @@ export default function BatchPage() {
 
   return (
     <main>
-      <h1>Batch listing</h1>
+      <h1>
+        Batch listing{" "}
+        <span className={sync === "error" ? "err" : "muted"} style={{ fontSize: 13, fontWeight: 400 }}>
+          {sync === "saving" ? "Saving to your account..." : sync === "saved" ? "✓ Saved to your account" : sync === "error" ? "Not saved" : ""}
+        </span>
+      </h1>
       <p className="sub">
         Drop photos of many items at once. Claude sorts them into items and writes each listing. <a href="/">Single item</a> · <a href="/saved">Saved for later</a>
       </p>
