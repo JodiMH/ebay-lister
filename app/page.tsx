@@ -92,7 +92,12 @@ export default function Home() {
   const [condDesc, setCondDesc] = useState("");
   const [sku, setSku] = useState("");
   const [bestOffer, setBestOffer] = useState(true);
-  const [scheduleDay, setScheduleDay] = useState(defaultScheduleDay);
+  const [scheduleDay, setScheduleDay] = useState("");
+  const [bounds, setBounds] = useState({ min: "", max: "" });
+  useEffect(() => {
+    setScheduleDay(defaultScheduleDay());
+    setBounds(scheduleBounds());
+  }, []);
   const [offerId, setOfferId] = useState<string | undefined>();
   const [result, setResult] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -661,7 +666,7 @@ export default function Home() {
                   </button>
                   <label className="muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>
                     goes live
-                    <input type="date" value={scheduleDay} min={scheduleBounds().min} max={scheduleBounds().max} onChange={(e) => setScheduleDay(e.target.value)} />
+                    <input type="date" value={scheduleDay} min={bounds.min} max={bounds.max} onChange={(e) => setScheduleDay(e.target.value)} />
                     at 9 AM
                   </label>
                 </div>

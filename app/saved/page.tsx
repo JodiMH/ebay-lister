@@ -19,14 +19,25 @@ const key = (r: Row) => `${r.kind}:${r.offerId ?? r.sku}`;
 export default function SavedPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<Record<string, string>>({});
-  const [day, setDay] = useState(defaultScheduleDay);
+  const [day, setDay] = useState("");
+  const [bounds, setBounds] = useState({ min: "", max: "" });
+  useEffect(() => {
+    setDay(defaultScheduleDay());
+    setBounds(scheduleBounds());
+  }, []);
 
   useEffect(() => {
     fetch("/api/ebay/saved")
       .then(readJson)
-      .then((r) => (r.error ? setError(r.error) : setRows(r.items)));
+      .then((r) => {
+        if (r.error) return setError(r.error);
+        setRows(r.items);
+        if (r.ebayNote) setNote(r.ebayNote);
+      })
+      .catch((e) => setError((e as Error).message));
   }, []);
 
   async function act(r: Row, action: "publish" | "schedule" | "remove" | "move") {
@@ -82,6 +93,7 @@ export default function SavedPage() {
         <a href="/">New listing</a> · <a href="/batch">Batch</a>
       </p>
       {error && <p className="err">{error}</p>}
+      {note && <p className="muted">{note}</p>}
       {!rows && !error && <p className="muted">Loading...</p>}
 
       {rows && (
@@ -90,7 +102,7 @@ export default function SavedPage() {
           {saved.length > 0 && (
             <p className="muted">
               Scheduled listings go live at 9 AM on{" "}
-              <input type="date" value={day} min={scheduleBounds().min} max={scheduleBounds().max} onChange={(e) => setDay(e.target.value)} />. Until then they
+              <input type="date" value={day} min={bounds.min} max={bounds.max} onChange={(e) => setDay(e.target.value)} />. Until then they
               wait in Seller Hub under Listings &gt; Scheduled, where you can edit them.
             </p>
           )}
