@@ -424,7 +424,7 @@ export default function BatchPage() {
                   />
                   <span className="muted">Used as the eBay SKU. 📝 marks the sticky note photo, which always goes last.</span>
                 </div>
-                {item.photoIds.length > 12 && <p className="flag">Only the first 12 photos are used. Move extras to another item.</p>}
+                {item.photoIds.length > 24 && <p className="flag">eBay allows 24 photos per listing. The first 23 are used, plus the last photo (the sticky note).</p>}
                 <label>Notes for Claude (measurements, identifiers, flaws)</label>
                 <textarea
                   style={{ minHeight: 50 }}

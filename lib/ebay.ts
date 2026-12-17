@@ -145,7 +145,9 @@ const MEDIA = SANDBOX ? "https://apim.sandbox.ebay.com" : "https://apim.ebay.com
 // Returns eBay-hosted image URLs. Public Blob URLs are used as is; private ones are uploaded to eBay.
 export async function ebayImageUrls(photos: Photo[]): Promise<string[]> {
   const out: string[] = [];
-  for (const p of photos.slice(0, 24)) {
+  // eBay allows 24 photos; keep the last one (the sticky note) if there are more.
+  const use = photos.length > 24 ? [...photos.slice(0, 23), photos[photos.length - 1]] : photos;
+  for (const p of use) {
     if (p.access === "public") {
       out.push(p.url);
       continue;
