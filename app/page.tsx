@@ -1,6 +1,5 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Listing } from "@/lib/listing-schema";
 
@@ -8,7 +7,7 @@ type Opt = { id: string; name: string };
 type Setup = { connected: boolean; error?: string; fulfillment?: Opt[]; payment?: Opt[]; returns?: Opt[]; locations?: Opt[] };
 type Aspect = { name: string; required: boolean; usage?: string; multi: boolean; values: string[] };
 type Condition = { id: string; enum: string; label: string };
-type Photo = { id: string; preview: string; url?: string; error?: string };
+type Photo = { id: string; preview: string; url?: string; access?: "public" | "private"; error?: string };
 type Prefs = { fulfillment: string; payment: string; returns: string; location: string };
 
 const PREFS_KEY = "ebay-lister-prefs";
@@ -143,12 +142,14 @@ export default function Home() {
       setPhotos((p) => [...p, { id, preview: URL.createObjectURL(file) }]);
       try {
         const blob = await shrink(file);
-        const res = await upload(`photos/${Date.now()}-${file.name.replace(/\.[^.]+$/, "")}.jpg`, blob, {
-          access: "public",
-          handleUploadUrl: "/api/upload",
-          contentType: "image/jpeg",
+        const r = await fetch(`/api/photo?name=${encodeURIComponent(file.name.replace(/\.[^.]+$/, ""))}`, {
+          method: "POST",
+          headers: { "Content-Type": "image/jpeg" },
+          body: blob,
         });
-        setPhotos((p) => p.map((x) => (x.id === id ? { ...x, url: res.url } : x)));
+        const res = await r.json().catch(() => ({ error: `Upload failed (${r.status})` }));
+        if (!r.ok || res.error) throw new Error(res.error ?? `Upload failed (${r.status})`);
+        setPhotos((p) => p.map((x) => (x.id === id ? { ...x, url: res.url, access: res.access } : x)));
       } catch (e) {
         const msg = /heic|heif/i.test(file.name)
           ? "HEIC photo could not be read in this browser. Export as JPEG or use Safari."
@@ -169,7 +170,7 @@ export default function Home() {
     try {
       const r = await fetch("/api/generate", {
         method: "POST",
-        body: JSON.stringify({ imageUrls: ready.map((p) => p.url), notes }),
+        body: JSON.stringify({ photos: ready.map((p) => ({ url: p.url, access: p.access })), notes }),
       }).then((r) => r.json());
       if (r.error) throw new Error(r.error);
       const l: Listing = r.listing;
@@ -240,7 +241,7 @@ export default function Home() {
           aspects: aspectsBody,
           condition,
           conditionDescription: condDesc,
-          imageUrls: ready.map((p) => p.url),
+          photos: ready.map((p) => ({ url: p.url, access: p.access })),
           categoryId,
           price: Number(price),
           fulfillmentPolicyId: prefs.fulfillment,

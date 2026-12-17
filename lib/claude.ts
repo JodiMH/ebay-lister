@@ -1,26 +1,29 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { LISTING_RULES, OUTPUT_CONTRACT } from "./prompt";
 import { ListingSchema, type Listing } from "./listing-schema";
+import { readPhoto, type Photo } from "./photos";
 
 const MODEL = "claude-opus-5-5";
 
 export async function generateListing(
-  imageUrls: string[],
+  photos: Photo[],
   notes: string,
 ): Promise<{ listing: Listing; usage: { input: number; output: number; searches: number } }> {
   const client = new Anthropic();
 
-  const content: Anthropic.Beta.BetaContentBlockParam[] = [
-    ...imageUrls.map(
-      (url): Anthropic.Beta.BetaImageBlockParam => ({
-        type: "image",
-        source: { type: "url", url },
-      }),
+  const images = await Promise.all(
+    photos.map(async (p): Promise<Anthropic.Beta.BetaImageBlockParam> =>
+      p.access === "public"
+        ? { type: "image", source: { type: "url", url: p.url } }
+        : { type: "image", source: { type: "base64", media_type: "image/jpeg", data: (await readPhoto(p)).toString("base64") } },
     ),
+  );
+  const content: Anthropic.Beta.BetaContentBlockParam[] = [
+    ...images,
     {
       type: "text",
       text:
-        `Here are ${imageUrls.length} photos of one item for an eBay listing.\n\n` +
+        `Here are ${photos.length} photos of one item for an eBay listing.\n\n` +
         (notes.trim()
           ? `Seller notes (measurements, identifiers, flaws):\n${notes.trim()}`
           : "No seller notes were provided, so leave measurements empty."),

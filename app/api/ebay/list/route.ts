@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { ebay, MARKETPLACE } from "@/lib/ebay";
+import { ebay, ebayImageUrls, MARKETPLACE } from "@/lib/ebay";
+import type { Photo } from "@/lib/photos";
 
 type Body = {
   sku: string;
@@ -8,7 +9,7 @@ type Body = {
   aspects: Record<string, string[]>;
   condition: string;
   conditionDescription?: string;
-  imageUrls: string[];
+  photos: Photo[];
   categoryId: string;
   price: number;
   fulfillmentPolicyId: string;
@@ -20,10 +21,13 @@ type Body = {
 };
 
 // Creates (or updates) the inventory item and offer. With publish=true it goes live on eBay.
+export const maxDuration = 120;
+
 export async function POST(req: Request) {
   const b = (await req.json()) as Body;
   if (b.title.length > 80) return NextResponse.json({ error: "Title is over 80 characters." }, { status: 400 });
   try {
+    const imageUrls = await ebayImageUrls(b.photos);
     await ebay(`/sell/inventory/v1/inventory_item/${encodeURIComponent(b.sku)}`, {
       method: "PUT",
       body: {
@@ -34,7 +38,7 @@ export async function POST(req: Request) {
           title: b.title,
           description: b.descriptionHtml,
           aspects: b.aspects,
-          imageUrls: b.imageUrls.slice(0, 24),
+          imageUrls,
         },
       },
     });

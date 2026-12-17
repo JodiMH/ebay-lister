@@ -1,5 +1,6 @@
 // Minimal eBay REST client: OAuth, Taxonomy, Metadata, Account and Inventory APIs.
 import { loadRefreshToken } from "./token-store";
+import { readPhoto, type Photo } from "./photos";
 
 const SANDBOX = process.env.EBAY_ENV?.trim().toLowerCase() === "sandbox";
 export const API = SANDBOX ? "https://api.sandbox.ebay.com" : "https://api.ebay.com";
@@ -138,3 +139,35 @@ export const CONDITION_ENUM: Record<string, string> = {
   "6000": "USED_ACCEPTABLE",
   "7000": "FOR_PARTS_OR_NOT_WORKING",
 };
+
+const MEDIA = SANDBOX ? "https://apim.sandbox.ebay.com" : "https://apim.ebay.com";
+
+// Returns eBay-hosted image URLs. Public Blob URLs are used as is; private ones are uploaded to eBay.
+export async function ebayImageUrls(photos: Photo[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const p of photos.slice(0, 24)) {
+    if (p.access === "public") {
+      out.push(p.url);
+      continue;
+    }
+    const form = new FormData();
+    form.append("image", new Blob([new Uint8Array(await readPhoto(p))], { type: "image/jpeg" }), "photo.jpg");
+    const token = await userToken();
+    const res = await fetch(`${MEDIA}/commerce/media/v1_beta/image/create_image_from_file`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`eBay photo upload failed: ${text || res.status}`);
+    let url = text ? JSON.parse(text).imageUrl : undefined;
+    const loc = res.headers.get("location");
+    if (!url && loc) {
+      const r2 = await fetch(loc, { headers: { Authorization: `Bearer ${token}` } });
+      url = (await r2.json()).imageUrl;
+    }
+    if (!url) throw new Error("eBay photo upload returned no image URL.");
+    out.push(url);
+  }
+  return out;
+}
