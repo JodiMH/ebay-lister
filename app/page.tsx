@@ -8,7 +8,7 @@ type Setup = { connected: boolean; error?: string; fulfillment?: Opt[]; payment?
 type Aspect = { name: string; required: boolean; usage?: string; multi: boolean; values: string[] };
 type Condition = { id: string; enum: string; label: string };
 type Photo = { id: string; preview: string; url?: string; access?: "public" | "private"; error?: string; bgScore?: number };
-type Prefs = { fulfillment: string; payment: string; returns: string; location: string };
+type Prefs = { fulfillment: string; payment: string; returns: string; location: string; autoAcceptPct?: string; autoDeclinePct?: string };
 
 const PREFS_KEY = "ebay-lister-prefs";
 
@@ -105,7 +105,7 @@ function listingText(l: Listing, title: string) {
 
 export default function Home() {
   const [setup, setSetup] = useState<Setup | null>(null);
-  const [prefs, setPrefs] = useState<Prefs>({ fulfillment: "", payment: "", returns: "", location: "" });
+  const [prefs, setPrefs] = useState<Prefs>({ fulfillment: "", payment: "", returns: "", location: "", autoAcceptPct: "90", autoDeclinePct: "70" });
   const [zip, setZip] = useState("");
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [mainId, setMainId] = useState<string | null>(null);
@@ -134,7 +134,7 @@ export default function Home() {
 
   useEffect(() => {
     const saved = localStorage.getItem(PREFS_KEY);
-    if (saved) setPrefs(JSON.parse(saved));
+    if (saved) setPrefs((p) => ({ ...p, ...JSON.parse(saved) }));
     loadSetup();
   }, []);
 
@@ -150,6 +150,7 @@ export default function Home() {
     setPrefs((p) => {
       const pick = (cur: string, list?: Opt[]) => cur || (list?.length === 1 ? list[0].id : "");
       const next = {
+        ...p,
         fulfillment: pick(p.fulfillment, s.fulfillment),
         payment: pick(p.payment, s.payment),
         returns: pick(p.returns, s.returns),
@@ -288,6 +289,8 @@ export default function Home() {
           merchantLocationKey: prefs.location,
           publish,
           bestOffer,
+          autoAcceptPct: Number(prefs.autoAcceptPct) || null,
+          autoDeclinePct: Number(prefs.autoDeclinePct) || null,
           offerId,
         }),
       }).then((r) => r.json());
@@ -528,6 +531,18 @@ export default function Home() {
                   <input type="checkbox" style={{ width: "auto" }} checked={bestOffer} onChange={(e) => setBestOffer(e.target.checked)} />
                   Accept offers (Best Offer)
                 </label>
+                {bestOffer && (
+                  <div className="grid">
+                    <div>
+                      <label>Auto-accept at % of price {pctHint(prefs.autoAcceptPct, price)}</label>
+                      <input type="number" min="1" max="99" placeholder="off" value={prefs.autoAcceptPct ?? ""} onChange={(e) => savePrefs({ ...prefs, autoAcceptPct: e.target.value })} />
+                    </div>
+                    <div>
+                      <label>Auto-decline below % of price {pctHint(prefs.autoDeclinePct, price)}</label>
+                      <input type="number" min="1" max="99" placeholder="off" value={prefs.autoDeclinePct ?? ""} onChange={(e) => savePrefs({ ...prefs, autoDeclinePct: e.target.value })} />
+                    </div>
+                  </div>
+                )}
 
                 <label>Category</label>
                 <div className="row">
@@ -601,6 +616,12 @@ export default function Home() {
       )}
     </main>
   );
+}
+
+function pctHint(pct: string | undefined, price: string) {
+  const p = Number(pct);
+  const v = Number(price);
+  return p > 0 && p < 100 && v > 0 ? <span className="muted">(${((v * p) / 100).toFixed(2)})</span> : <span className="muted">(off)</span>;
 }
 
 function AspectField({ a, value, onChange }: { a: Aspect; value: string; onChange: (v: string) => void }) {

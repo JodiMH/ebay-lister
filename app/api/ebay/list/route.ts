@@ -18,6 +18,8 @@ type Body = {
   merchantLocationKey: string;
   publish: boolean;
   bestOffer?: boolean;
+  autoAcceptPct?: number | null;
+  autoDeclinePct?: number | null;
   offerId?: string;
 };
 
@@ -55,7 +57,7 @@ export async function POST(req: Request) {
         fulfillmentPolicyId: b.fulfillmentPolicyId,
         paymentPolicyId: b.paymentPolicyId,
         returnPolicyId: b.returnPolicyId,
-        bestOfferTerms: { bestOfferEnabled: b.bestOffer !== false },
+        bestOfferTerms: bestOfferTerms(b),
       },
       pricingSummary: { price: { value: b.price.toFixed(2), currency: "USD" } },
       merchantLocationKey: b.merchantLocationKey,
@@ -79,4 +81,16 @@ export async function POST(req: Request) {
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }
+}
+
+// Best Offer with optional auto-accept / auto-decline as a percent of the price (both must be below it).
+function bestOfferTerms(b: Body) {
+  if (b.bestOffer === false) return { bestOfferEnabled: false };
+  const money = (pct: number) => ({ value: ((b.price * pct) / 100).toFixed(2), currency: "USD" });
+  const terms: Record<string, unknown> = { bestOfferEnabled: true };
+  const acc = b.autoAcceptPct && b.autoAcceptPct > 0 && b.autoAcceptPct < 100 ? b.autoAcceptPct : null;
+  const dec = b.autoDeclinePct && b.autoDeclinePct > 0 && b.autoDeclinePct < 100 ? b.autoDeclinePct : null;
+  if (acc) terms.autoAcceptPrice = money(acc);
+  if (dec && (!acc || dec < acc)) terms.autoDeclinePrice = money(dec);
+  return terms;
 }
