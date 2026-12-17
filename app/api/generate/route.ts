@@ -16,6 +16,6 @@ export async function POST(req: Request) {
     const result = await generateListing(photos, notes ?? "");
     return NextResponse.json(result);
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return NextResponse.json({ error: `Claude step: ${(e as Error).message}` }, { status: 500 });
   }
 }

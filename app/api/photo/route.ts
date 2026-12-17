@@ -16,6 +16,6 @@ export async function POST(req: Request) {
     const name = new URL(req.url).searchParams.get("name") ?? "photo";
     return NextResponse.json(await savePhoto(name, bytes));
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return NextResponse.json({ error: `Photo upload step: ${(e as Error).message}` }, { status: 500 });
   }
 }

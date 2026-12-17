@@ -17,6 +17,7 @@ export async function GET(req: Request) {
         ...secretHints(id),
         await tokenHint(),
         blobHint(),
+        anthropicHint(),
         `Scopes: ${(p.get("scope") ?? "").split(" ").join("\n        ")}`,
       ];
       return new NextResponse(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -53,4 +54,15 @@ async function tokenHint(): Promise<string> {
 function blobHint(): string {
   const names = Object.keys(process.env).filter((k) => /BLOB/i.test(k) || k.endsWith("_READ_WRITE_TOKEN"));
   return `Photo storage settings found: ${names.length ? names.join(", ") : "none (connect a Blob store to this project and redeploy)"}`;
+}
+
+function anthropicHint(): string {
+  const raw = process.env.ANTHROPIC_API_KEY ?? "";
+  if (!raw) return "Anthropic key: MISSING";
+  const k = raw.replace(/\s+/g, "");
+  const issues = [
+    !k.startsWith("sk-ant-") && "does not start with sk-ant-",
+    /\s/.test(raw) && "contained spaces or line breaks (the app now removes them)",
+  ].filter(Boolean);
+  return `Anthropic key: ${k.length} characters, starts ${k.slice(0, 10)}...${issues.length ? " WARNING: " + issues.join("; ") : " OK in format"}`;
 }

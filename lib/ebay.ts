@@ -14,7 +14,7 @@ export const USER_SCOPES = [
 ];
 
 function env(name: string): string {
-  const v = process.env[name]?.trim();
+  const v = process.env[name]?.replace(/\s+/g, "");
   if (!v) throw new Error(`Missing ${name} in Vercel environment variables.`);
   return v;
 }
