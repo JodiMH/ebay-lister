@@ -63,9 +63,41 @@ export async function uploadPhoto(name: string, blob: Blob): Promise<{ url: stri
     headers: { "Content-Type": "image/jpeg" },
     body: blob,
   });
-  const res = await r.json().catch(() => ({ error: `Upload failed (${r.status})` }));
+  const res = await readJson(r);
   if (!r.ok || res.error) throw new Error(res.error ?? `Upload failed (${r.status})`);
   return res;
+}
+
+// Reads a JSON reply, turning Vercel error pages (which aren't JSON) into a readable error.
+// Without this, Safari shows "The string did not match the expected pattern."
+export async function readJson(r: Response): Promise<any> {
+  const text = await r.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    const why =
+      r.status === 413
+        ? "Too much data sent at once. Try fewer photos."
+        : r.status === 504 || /timeout|timed out/i.test(text)
+          ? "The server took too long (over 5 minutes). Try again, or use fewer photos for this item."
+          : r.status === 401 || r.redirected
+            ? "You were signed out. Reload the page and sign in."
+            : `Server error ${r.status}${text ? `: ${text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160)}` : ""}`;
+    return { error: why };
+  }
+}
+
+// Re-encodes a base64 thumbnail smaller, so big batches fit in one sorting request.
+export async function shrinkThumb(b64: string, size: number, quality: number): Promise<string> {
+  const img = new Image();
+  img.src = `data:image/jpeg;base64,${b64}`;
+  await img.decode();
+  const scale = Math.min(1, size / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * scale);
+  c.height = Math.round(img.height * scale);
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", quality).split(",")[1];
 }
 
 // Runs async jobs with a small concurrency limit.

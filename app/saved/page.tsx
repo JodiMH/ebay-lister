@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { readJson } from "@/lib/client-photos";
 
 type Row = {
   kind: "saved" | "appManaged";
@@ -22,7 +23,7 @@ export default function SavedPage() {
 
   useEffect(() => {
     fetch("/api/ebay/saved")
-      .then((r) => r.json())
+      .then(readJson)
       .then((r) => (r.error ? setError(r.error) : setRows(r.items)));
   }, []);
 
@@ -38,7 +39,7 @@ export default function SavedPage() {
     const res = await fetch("/api/ebay/saved", {
       method: "POST",
       body: JSON.stringify({ action, kind: r.kind, sku: r.sku, offerId: r.offerId }),
-    }).then((x) => x.json());
+    }).then(readJson);
     setBusy(null);
     if (res.error) return setError(res.error);
     if (action === "remove") setRows((x) => x?.filter((y) => key(y) !== key(r)) ?? null);

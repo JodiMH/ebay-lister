@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { makeThumb, pool, shrink, uploadPhoto } from "@/lib/client-photos";
+import { makeThumb, pool, readJson, shrink, shrinkThumb, uploadPhoto } from "@/lib/client-photos";
 import {
   loadBatch,
   orderedPhotos,
@@ -86,9 +86,10 @@ export default function BatchPage() {
     setError(null);
     setBusy(`Claude is sorting ${ready.length} photos into items...`);
     try {
-      const r = await fetch("/api/group", { method: "POST", body: JSON.stringify({ thumbs: ready.map((p) => p.thumb) }) }).then((r) =>
-        r.json(),
-      );
+      // Keep the request under Vercel's 4.5 MB limit: smaller thumbnails for bigger batches.
+      const size = ready.length > 120 ? 192 : ready.length > 60 ? 240 : 320;
+      const thumbs = await Promise.all(ready.map((p) => (size < 320 ? shrinkThumb(p.thumb!, size, 0.6) : Promise.resolve(p.thumb!))));
+      const r = await fetch("/api/group", { method: "POST", body: JSON.stringify({ thumbs }) }).then(readJson);
       if (r.error) throw new Error(r.error);
       const items: BatchItem[] = r.items.map((it: { label: string; photos: number[] }) => ({
         id: newId(),
@@ -125,7 +126,7 @@ export default function BatchPage() {
       const r = await fetch("/api/generate", {
         method: "POST",
         body: JSON.stringify({ photos: photos.map((p) => ({ url: p.url, access: p.access })), notes: item.notes }),
-      }).then((r) => r.json().catch(() => ({ error: `Request failed (${r.status})` })));
+      }).then(readJson);
       if (r.error) throw new Error(r.error);
       patchItem(item.id, { status: "ready", listing: r.listing, usage: r.usage, label: r.listing.titles.seo_classic });
     } catch (e) {

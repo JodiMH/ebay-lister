@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Listing } from "@/lib/listing-schema";
-import { shrink, uploadPhoto } from "@/lib/client-photos";
+import { readJson, shrink, uploadPhoto } from "@/lib/client-photos";
 import { PREFILL_KEY, updateBatchItem, type Prefill } from "@/lib/batch-store";
 
 type Opt = { id: string; name: string };
@@ -123,9 +123,9 @@ export default function Home() {
 
   async function loadSetup() {
     const [s, server]: [Setup, { prefs: Partial<Prefs> | null }] = await Promise.all([
-      fetch("/api/ebay/setup").then((r) => r.json()),
+      fetch("/api/ebay/setup").then(readJson),
       fetch("/api/prefs")
-        .then((r) => r.json())
+        .then(readJson)
         .catch(() => ({ prefs: null })),
     ]);
     if (server.prefs) {
@@ -157,7 +157,7 @@ export default function Home() {
 
   async function createLocation() {
     setError(null);
-    const r = await fetch("/api/ebay/setup", { method: "POST", body: JSON.stringify({ postalCode: zip }) }).then((r) => r.json());
+    const r = await fetch("/api/ebay/setup", { method: "POST", body: JSON.stringify({ postalCode: zip }) }).then(readJson);
     if (r.error) return setError(r.error);
     savePrefs({ ...prefs, location: r.id });
     loadSetup();
@@ -198,7 +198,7 @@ export default function Home() {
       const r = await fetch("/api/generate", {
         method: "POST",
         body: JSON.stringify({ photos: ready.map((p) => ({ url: p.url, access: p.access })), notes }),
-      }).then((r) => r.json());
+      }).then(readJson);
       if (r.error) throw new Error(r.error);
       const l: Listing = r.listing;
       applyListing(l, r.usage);
@@ -224,7 +224,7 @@ export default function Home() {
   }
 
   async function searchCategories(q: string, l = listing) {
-    const r = await fetch(`/api/ebay/category?q=${encodeURIComponent(q)}`).then((r) => r.json());
+    const r = await fetch(`/api/ebay/category?q=${encodeURIComponent(q)}`).then(readJson);
     if (r.error) return setError(r.error);
     setCats(r.suggestions);
     if (r.suggestions[0]) await pickCategory(r.suggestions[0].id, l);
@@ -232,7 +232,7 @@ export default function Home() {
 
   async function pickCategory(id: string, l = listing) {
     setCategoryId(id);
-    const r = await fetch(`/api/ebay/category?id=${id}`).then((r) => r.json());
+    const r = await fetch(`/api/ebay/category?id=${id}`).then(readJson);
     if (r.error) return setError(r.error);
     const as: Aspect[] = r.aspects;
     setAspects(as);
@@ -286,7 +286,7 @@ export default function Home() {
           autoDeclinePct: Number(prefs.autoDeclinePct) || null,
           offerId,
         }),
-      }).then((r) => r.json());
+      }).then(readJson);
       if (r.error) throw new Error(r.error);
       setOfferId(r.offerId);
       if (batchItemId) updateBatchItem(batchItemId, { status: r.status === "published" ? "published" : "saved", ebayUrl: r.url });
