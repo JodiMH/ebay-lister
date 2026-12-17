@@ -13,8 +13,9 @@ export async function POST(req: Request) {
   const bytes = await req.arrayBuffer();
   if (bytes.byteLength > 4 * 1024 * 1024) return NextResponse.json({ error: "Photo is too large after resizing." }, { status: 400 });
   try {
-    const name = new URL(req.url).searchParams.get("name") ?? "photo";
-    return NextResponse.json(await savePhoto(name, bytes));
+    const params = new URL(req.url).searchParams;
+    const name = params.get("name") ?? "photo";
+    return NextResponse.json(await savePhoto(name, bytes, params.get("kind") === "thumb" ? "thumbs" : "photos"));
   } catch (e) {
     return NextResponse.json({ error: `Photo upload step: ${(e as Error).message}` }, { status: 500 });
   }

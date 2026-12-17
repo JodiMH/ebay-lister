@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { makeThumb, pool, readJson, shrink, shrinkThumb, uploadPhoto } from "@/lib/client-photos";
+import { makeThumb, pool, readJson, shrink, uploadPhoto } from "@/lib/client-photos";
 import {
-  loadBatch,
+  fetchBatch,
+  mergeBatch,
   orderedPhotos,
   PREFILL_KEY,
-  saveBatch,
+  previewOf,
+  pushBatch,
   type Batch,
   type BatchItem,
   type BatchPhoto,
@@ -35,20 +37,73 @@ export default function BatchPage() {
   const ref = useRef(batch);
   ref.current = batch;
 
+  // Saved copy on the server: when it was last saved, and whether we have unsaved changes.
+  const updatedAt = useRef("");
+  const dirty = useRef(false);
+  const saving = useRef(false);
+
+  // Keep this device's local previews when taking in a copy from the server.
+  const withLocalThumbs = (incoming: Batch) => ({
+    ...incoming,
+    photos: incoming.photos.map((p) => ({ ...p, thumb: ref.current.photos.find((x) => x.id === p.id)?.thumb })),
+  });
+
+  async function pull() {
+    if (dirty.current || saving.current) return;
+    try {
+      const r = await fetchBatch();
+      if (r.updatedAt !== updatedAt.current) {
+        updatedAt.current = r.updatedAt;
+        setBatch(withLocalThumbs(r.batch));
+      }
+    } catch (e) {
+      setError(`Could not load the batch: ${(e as Error).message}`);
+    }
+  }
+
   useEffect(() => {
-    setBatch(loadBatch());
-    setLoaded(true);
-    // Pick up changes made in the editor tab (status after sending to eBay).
-    const onFocus = () => setBatch(loadBatch());
+    pull().then(() => setLoaded(true));
+    // Pick up changes from the other device or from the editor.
+    const onFocus = () => pull();
+    const onVisible = () => document.visibilityState === "visible" && pull();
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    const t = setInterval(pull, 20000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(t);
+    };
   }, []);
 
+  // Save changes to the account shortly after they happen.
   useEffect(() => {
-    if (loaded) saveBatch(batch);
+    if (!loaded || !dirty.current) return;
+    const t = setTimeout(async () => {
+      if (saving.current) return;
+      saving.current = true;
+      dirty.current = false;
+      try {
+        const r = await pushBatch(ref.current, updatedAt.current);
+        updatedAt.current = r.updatedAt;
+        // If the other device had changes, show the merged result.
+        if (JSON.stringify(r.batch.items) !== JSON.stringify(ref.current.items) || r.batch.photos.length !== ref.current.photos.length) {
+          setBatch(withLocalThumbs(mergeBatch(ref.current, r.batch)));
+        }
+      } catch (e) {
+        dirty.current = true;
+        setError((e as Error).message);
+      } finally {
+        saving.current = false;
+      }
+    }, 800);
+    return () => clearTimeout(t);
   }, [batch, loaded]);
 
-  const update = (fn: (b: Batch) => Batch) => setBatch((b) => fn(structuredClone(b)));
+  const update = (fn: (b: Batch) => Batch) => {
+    dirty.current = true;
+    setBatch((b) => fn(structuredClone(b)));
+  };
   const patchPhoto = (id: string, patch: Partial<BatchPhoto>) =>
     update((b) => ({ ...b, photos: b.photos.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
   const patchItem = (id: string, patch: Partial<BatchItem>) =>
@@ -72,6 +127,10 @@ export default function BatchPage() {
         patchPhoto(photo.id, { thumb, bgScore });
         const res = await uploadPhoto(file.name, blob);
         patchPhoto(photo.id, { url: res.url, access: res.access });
+        // Small preview copy so the other device can show and sort it.
+        const tb = await (await fetch(`data:image/jpeg;base64,${thumb}`)).blob();
+        const t = await uploadPhoto(file.name, tb, "thumb");
+        patchPhoto(photo.id, { thumbUrl: t.url, thumbAccess: t.access });
       } catch (e) {
         patchPhoto(photo.id, { error: (e as Error).message });
       }
@@ -80,16 +139,15 @@ export default function BatchPage() {
 
   const pending = batch.photos.filter((p) => !p.url && !p.error).length;
   const failed = batch.photos.filter((p) => p.error);
-  const ready = batch.photos.filter((p) => p.url && p.thumb);
+  const ready = batch.photos.filter((p) => p.url && (p.thumbUrl || p.thumb));
 
   async function sortPhotos() {
     setError(null);
     setBusy(`Claude is sorting ${ready.length} photos into items...`);
     try {
-      // Keep the request under Vercel's 4.5 MB limit: smaller thumbnails for bigger batches.
-      const size = ready.length > 120 ? 192 : ready.length > 60 ? 240 : 320;
-      const thumbs = await Promise.all(ready.map((p) => (size < 320 ? shrinkThumb(p.thumb!, size, 0.6) : Promise.resolve(p.thumb!))));
-      const r = await fetch("/api/group", { method: "POST", body: JSON.stringify({ thumbs }) }).then(readJson);
+      // The server reads the saved previews itself, so batch size isn't limited by upload size.
+      const photos = ready.map((p) => (p.thumbUrl ? { url: p.thumbUrl, access: p.thumbAccess } : { url: p.url, access: p.access }));
+      const r = await fetch("/api/group", { method: "POST", body: JSON.stringify({ photos }) }).then(readJson);
       if (r.error) throw new Error(r.error);
       const items: BatchItem[] = r.items.map((it: { label: string; photos: number[] }) => ({
         id: newId(),
@@ -150,7 +208,7 @@ export default function BatchPage() {
         url: p.url!,
         access: p.access!,
         bgScore: p.bgScore,
-        preview: p.thumb ? `data:image/jpeg;base64,${p.thumb}` : p.url!,
+        preview: previewOf(p),
       })),
       mainId: photos[0]?.id,
       notes: item.notes,
@@ -253,7 +311,7 @@ export default function BatchPage() {
                     return (
                       <div key={pid} style={{ width: 96 }}>
                         <img
-                          src={p.thumb ? `data:image/jpeg;base64,${p.thumb}` : p.url}
+                          src={previewOf(p)}
                           alt=""
                           style={{ outline: pid === mainId ? "3px solid var(--accent)" : undefined }}
                         />

@@ -57,8 +57,8 @@ export async function makeThumb(file: Blob, size = 320): Promise<string> {
   return c.toDataURL("image/jpeg", 0.65).split(",")[1];
 }
 
-export async function uploadPhoto(name: string, blob: Blob): Promise<{ url: string; access: "public" | "private" }> {
-  const r = await fetch(`/api/photo?name=${encodeURIComponent(name.replace(/\.[^.]+$/, ""))}`, {
+export async function uploadPhoto(name: string, blob: Blob, kind = "photo"): Promise<{ url: string; access: "public" | "private" }> {
+  const r = await fetch(`/api/photo?kind=${kind}&name=${encodeURIComponent(name.replace(/\.[^.]+$/, ""))}`, {
     method: "POST",
     headers: { "Content-Type": "image/jpeg" },
     body: blob,

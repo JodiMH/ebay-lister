@@ -5,8 +5,8 @@ import { blobToken } from "./blob-token";
 
 export type Photo = { url: string; access: "public" | "private" };
 
-export async function savePhoto(name: string, bytes: ArrayBuffer): Promise<Photo> {
-  const pathname = `photos/${Date.now()}-${name.replace(/[^a-z0-9-]/gi, "_").slice(0, 40)}.jpg`;
+export async function savePhoto(name: string, bytes: ArrayBuffer, folder = "photos"): Promise<Photo> {
+  const pathname = `${folder}/${Date.now()}-${name.replace(/[^a-z0-9-]/gi, "_").slice(0, 40)}.jpg`;
   const opts = { contentType: "image/jpeg", addRandomSuffix: true } as const;
   let publicError: unknown;
   try {

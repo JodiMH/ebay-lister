@@ -20,7 +20,7 @@ The whole app is behind a sign-in page that checks `APP_PASSWORD`. You stay sign
 3. Add notes per item, then **Write listings** (two at a time).
 4. **Review and send to eBay** opens each item in the editor. Status comes back to the batch page.
 
-The batch is kept in the browser on that device until you clear it.
+The batch is saved to your account (Vercel Blob), so you can upload on your phone and sort and review on your desktop. Open pages refresh every 20 seconds and when you switch back to them.
 
 ## One-time setup
 

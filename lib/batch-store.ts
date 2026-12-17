@@ -1,7 +1,18 @@
-// Batch state lives in the browser (localStorage), so a batch survives reloads on the same device.
+// Batch state is saved to your account (Vercel Blob via /api/batch), so a batch started on the
+// phone can be sorted and reviewed on the desktop.
 import type { Listing } from "./listing-schema";
 
-export type BatchPhoto = { id: string; name: string; url?: string; access?: "public" | "private"; bgScore?: number; thumb?: string; error?: string };
+export type BatchPhoto = {
+  id: string;
+  name: string;
+  url?: string;
+  access?: "public" | "private";
+  bgScore?: number;
+  thumbUrl?: string;
+  thumbAccess?: "public" | "private";
+  thumb?: string; // base64 preview, only on the device that uploaded it (not saved)
+  error?: string;
+};
 export type BatchItem = {
   id: string;
   label: string;
@@ -16,7 +27,6 @@ export type BatchItem = {
 };
 export type Batch = { photos: BatchPhoto[]; items: BatchItem[] };
 
-export const BATCH_KEY = "ebay-lister-batch";
 export const PREFILL_KEY = "ebay-lister-prefill";
 
 export type Prefill = {
@@ -28,29 +38,59 @@ export type Prefill = {
   usage?: BatchItem["usage"];
 };
 
-export function loadBatch(): Batch {
-  try {
-    return JSON.parse(localStorage.getItem(BATCH_KEY) ?? "") as Batch;
-  } catch {
-    return { photos: [], items: [] };
-  }
+// Address the browser can show for a stored photo.
+export function viewUrl(url?: string, access?: "public" | "private") {
+  if (!url) return "";
+  return access === "private" ? `/api/photo/view?u=${encodeURIComponent(url)}` : url;
 }
 
-export function saveBatch(b: Batch) {
-  try {
-    localStorage.setItem(BATCH_KEY, JSON.stringify(b));
-  } catch {
-    // Storage full: keep going in memory; thumbnails are the bulk, drop them from the saved copy.
-    localStorage.setItem(BATCH_KEY, JSON.stringify({ ...b, photos: b.photos.map((p) => ({ ...p, thumb: undefined })) }));
-  }
+export function previewOf(p: BatchPhoto) {
+  return p.thumb ? `data:image/jpeg;base64,${p.thumb}` : viewUrl(p.thumbUrl ?? p.url, p.thumbUrl ? p.thumbAccess : p.access);
 }
 
-export function updateBatchItem(id: string, patch: Partial<BatchItem>) {
-  const b = loadBatch();
-  const it = b.items.find((x) => x.id === id);
+const strip = (b: Batch): Batch => ({ ...b, photos: b.photos.map(({ thumb: _t, ...p }) => p) });
+
+export async function fetchBatch(): Promise<{ batch: Batch; updatedAt: string }> {
+  const r = await fetch("/api/batch", { cache: "no-store" }).then((x) => x.json());
+  return { batch: r.batch ?? { photos: [], items: [] }, updatedAt: r.updatedAt ?? "" };
+}
+
+// Combines two copies of a batch: keeps everything from both, preferring `mine` where they overlap,
+// and makes sure each photo belongs to only one item.
+export function mergeBatch(mine: Batch, theirs: Batch): Batch {
+  const photos = [...mine.photos];
+  for (const p of theirs.photos) {
+    const i = photos.findIndex((x) => x.id === p.id);
+    if (i < 0) photos.push(p);
+    else photos[i] = { ...p, ...Object.fromEntries(Object.entries(photos[i]).filter(([, v]) => v !== undefined)) };
+  }
+  const items = [...mine.items, ...theirs.items.filter((t) => !mine.items.some((m) => m.id === t.id))];
+  const seen = new Set<string>();
+  for (const it of items) it.photoIds = it.photoIds.filter((id) => !seen.has(id) && (seen.add(id), true));
+  return { photos, items: items.filter((i) => i.photoIds.length) };
+}
+
+// Saves; on a conflict (other device saved in between) merges and retries once.
+export async function pushBatch(b: Batch, baseUpdatedAt: string): Promise<{ batch: Batch; updatedAt: string }> {
+  let batch = strip(b);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await fetch("/api/batch", { method: "PUT", body: JSON.stringify({ batch, baseUpdatedAt }) });
+    const j = await r.json();
+    if (r.ok) return { batch, updatedAt: j.updatedAt };
+    if (r.status !== 409) throw new Error(j.error ?? `Could not save batch (${r.status})`);
+    batch = mergeBatch(batch, j.batch);
+    baseUpdatedAt = j.updatedAt;
+  }
+  throw new Error("Could not save the batch. Reload the page.");
+}
+
+// Used by the editor after a listing is written or sent.
+export async function updateBatchItem(id: string, patch: Partial<BatchItem>) {
+  const { batch, updatedAt } = await fetchBatch();
+  const it = batch.items.find((x) => x.id === id);
   if (!it) return;
   Object.assign(it, patch);
-  saveBatch(b);
+  await pushBatch(batch, updatedAt).catch(() => {});
 }
 
 // Main photo: chosen one, else clearest background-removed shot, else first.
