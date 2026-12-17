@@ -3,9 +3,10 @@ import { deleteSaved, type SavedListing } from "./saved-store";
 import { addClassicListing } from "./trading";
 
 // Publishes a saved listing as a normal eBay listing. Returns the eBay item number.
-export async function publishSaved(b: SavedListing) {
+// With scheduleAt, it waits in Seller Hub > Listings > Scheduled until that time.
+export async function publishSaved(b: SavedListing, scheduleAt?: string | null) {
   const imageUrls = await ebayImageUrls(b.photos);
-  const id = await addClassicListing({ ...b, imageUrls });
+  const id = await addClassicListing({ ...b, imageUrls, scheduleAt });
   await deleteSaved(b.sku).catch(() => {});
   return id;
 }

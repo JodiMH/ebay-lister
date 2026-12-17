@@ -22,6 +22,7 @@ const STATUS: Record<BatchItem["status"], string> = {
   error: "Failed",
   saved: "Saved for later (not live)",
   published: "Live on eBay",
+  scheduled: "Scheduled in Seller Hub",
 };
 
 const newId = () => crypto.randomUUID();
@@ -342,7 +343,7 @@ export default function BatchPage() {
                     onChange={(e) => patchItem(item.id, { label: e.target.value })}
                     aria-label={`Item ${idx + 1} name`}
                   />
-                  <span className={item.status === "error" ? "err" : item.status === "published" || item.status === "saved" ? "ok" : "muted"}>
+                  <span className={item.status === "error" ? "err" : item.status === "published" || item.status === "scheduled" || item.status === "saved" ? "ok" : "muted"}>
                     {STATUS[item.status]}
                   </span>
                 </div>

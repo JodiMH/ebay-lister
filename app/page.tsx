@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Listing } from "@/lib/listing-schema";
 import { readJson, shrink, uploadPhoto } from "@/lib/client-photos";
-import { PREFILL_KEY, skuFrom, updateBatchItem, type Prefill } from "@/lib/batch-store";
+import { PREFILL_KEY, defaultScheduleDay, scheduleBounds, scheduleIso, skuFrom, updateBatchItem, type Prefill } from "@/lib/batch-store";
 
 type Opt = { id: string; name: string };
 type Setup = { connected: boolean; error?: string; fulfillment?: Opt[]; payment?: Opt[]; returns?: Opt[]; locations?: Opt[] };
@@ -92,6 +92,7 @@ export default function Home() {
   const [condDesc, setCondDesc] = useState("");
   const [sku, setSku] = useState("");
   const [bestOffer, setBestOffer] = useState(true);
+  const [scheduleDay, setScheduleDay] = useState(defaultScheduleDay);
   const [offerId, setOfferId] = useState<string | undefined>();
   const [result, setResult] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -268,9 +269,19 @@ export default function Home() {
     setValues(v);
   }
 
-  async function sendToEbay(publish: boolean) {
-    if (publish && !confirm(`Publish "${title}" live on eBay at $${price}?`)) return;
-    setBusy(publish ? "Publishing to eBay..." : "Saving for later...");
+  async function sendToEbay(publish: boolean, schedule = false) {
+    const scheduleAt = schedule ? scheduleIso(scheduleDay) : null;
+    const when = scheduleAt ? new Date(scheduleAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+    if (
+      publish &&
+      !confirm(
+        schedule
+          ? `Send "${title}" to Seller Hub as a scheduled listing at $${price}?\n\nBuyers can't see it until ${when}, when it goes live on its own. Edit it or change the start time in Seller Hub > Listings > Scheduled.`
+          : `Publish "${title}" live on eBay at $${price}?`,
+      )
+    )
+      return;
+    setBusy(schedule ? "Sending to Seller Hub..." : publish ? "Publishing to eBay..." : "Saving for later...");
     setError(null);
     setResult(null);
     try {
@@ -298,6 +309,7 @@ export default function Home() {
           returnPolicyId: prefs.returns,
           merchantLocationKey: prefs.location,
           publish,
+          scheduleAt,
           bestOffer,
           autoAcceptPct: Number(prefs.autoAcceptPct) || null,
           autoDeclinePct: Number(prefs.autoDeclinePct) || null,
@@ -306,9 +318,11 @@ export default function Home() {
       }).then(readJson);
       if (r.error) throw new Error(r.error);
       setOfferId(r.offerId);
-      if (batchItemId) updateBatchItem(batchItemId, { status: r.status === "published" ? "published" : "saved", ebayUrl: r.url });
+      if (batchItemId) updateBatchItem(batchItemId, { status: r.status === "saved" ? "saved" : r.status, ebayUrl: r.url });
       setResult(
-        r.status === "published"
+        r.status === "scheduled"
+          ? `Sent to Seller Hub. It's under <a href="https://www.ebay.com/sh/lst/scheduled" target="_blank">Listings &gt; Scheduled</a> and goes live ${new Date(r.scheduleAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} unless you change it. To go live sooner, edit it there and change the start time.`
+          : r.status === "published"
           ? `Live on eBay, and you can edit it in Seller Hub: <a href="${r.url}" target="_blank">${r.url}</a>`
           : `Saved for later (SKU ${sku}). Find it under <a href="/saved">Saved for later</a> in this app, or click Publish live now.`,
       );
@@ -641,6 +655,19 @@ export default function Home() {
                     Publish live
                   </button>
                 </div>
+                <div className="row" style={{ marginTop: 8, alignItems: "center" }}>
+                  <button disabled={!settingsDone || !categoryId || !!busy || !scheduleDay} onClick={() => sendToEbay(true, true)}>
+                    Send to Seller Hub (scheduled)
+                  </button>
+                  <label className="muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    goes live
+                    <input type="date" value={scheduleDay} min={scheduleBounds().min} max={scheduleBounds().max} onChange={(e) => setScheduleDay(e.target.value)} />
+                    at 9 AM
+                  </label>
+                </div>
+                <p className="muted" style={{ marginTop: 4 }}>
+                  Scheduled listings wait in Seller Hub under Listings &gt; Scheduled, where you can edit anything. Buyers can't see them until the start time.
+                </p>
                 {!settingsDone && <p className="flag">Finish eBay settings above first.</p>}
                 {result && <p className="ok" dangerouslySetInnerHTML={{ __html: result }} />}
               </>

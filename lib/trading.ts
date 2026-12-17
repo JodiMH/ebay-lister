@@ -25,6 +25,8 @@ export type ClassicListing = {
   bestOffer?: boolean;
   autoAcceptPct?: number | null;
   autoDeclinePct?: number | null;
+  // ISO time. When set, eBay holds the listing in Seller Hub > Listings > Scheduled until then.
+  scheduleAt?: string | null;
 };
 
 async function call(name: string, inner: string) {
@@ -80,6 +82,7 @@ function itemXml(l: ClassicListing, where: { postal: string; country: string }) 
 <Quantity>1</Quantity>
 <ListingType>FixedPriceItem</ListingType>
 <ListingDuration>GTC</ListingDuration>
+${l.scheduleAt ? `<ScheduleTime>${x(l.scheduleAt)}</ScheduleTime>` : ""}
 ${conditionId ? `<ConditionID>${conditionId}</ConditionID>` : ""}
 ${l.conditionDescription ? `<ConditionDescription>${x(l.conditionDescription)}</ConditionDescription>` : ""}
 <PictureDetails>${l.imageUrls.slice(0, 24).map((u) => `<PictureURL>${x(u)}</PictureURL>`).join("")}</PictureDetails>
@@ -108,4 +111,15 @@ export async function addClassicListing(l: ClassicListing): Promise<string> {
 
 export function itemUrl(id: string) {
   return `${API.includes("sandbox") ? "https://www.sandbox.ebay.com" : "https://www.ebay.com"}/itm/${id}`;
+}
+
+// eBay allows a scheduled start from about 15 minutes to 3 weeks ahead.
+export function checkSchedule(iso?: string | null) {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) throw new Error("That start date isn't valid.");
+  const now = Date.now();
+  if (t < now + 15 * 60_000) throw new Error("Pick a start time at least 15 minutes from now.");
+  if (t > now + 21 * 86_400_000) throw new Error("eBay only allows scheduling up to 3 weeks ahead. Pick an earlier date.");
+  return new Date(t).toISOString();
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { readJson } from "@/lib/client-photos";
+import { defaultScheduleDay, scheduleBounds, scheduleIso } from "@/lib/batch-store";
 
 type Row = {
   kind: "saved" | "appManaged";
@@ -20,6 +21,7 @@ export default function SavedPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<Record<string, string>>({});
+  const [day, setDay] = useState(defaultScheduleDay);
 
   useEffect(() => {
     fetch("/api/ebay/saved")
@@ -27,9 +29,12 @@ export default function SavedPage() {
       .then((r) => (r.error ? setError(r.error) : setRows(r.items)));
   }, []);
 
-  async function act(r: Row, action: "publish" | "remove" | "move") {
+  async function act(r: Row, action: "publish" | "schedule" | "remove" | "move") {
+    const scheduleAt = action === "schedule" ? scheduleIso(day) : undefined;
+    const when = scheduleAt ? new Date(scheduleAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
     const q = {
       publish: `Publish "${r.title}" live on eBay at $${r.price}?`,
+      schedule: `Send "${r.title}" to Seller Hub as a scheduled listing at $${r.price}?\n\nBuyers can't see it until ${when}, when it goes live on its own. Edit it or change the start time in Seller Hub > Listings > Scheduled.`,
       remove: `Remove "${r.title}"? This can't be undone.`,
       move: `Move "${r.title}" so you can edit it in Seller Hub?\n\nThis ends the current listing and lists it again right away with the same details. It gets a new item number, and any watchers on the old one are lost.`,
     }[action];
@@ -38,12 +43,12 @@ export default function SavedPage() {
     setError(null);
     const res = await fetch("/api/ebay/saved", {
       method: "POST",
-      body: JSON.stringify({ action, kind: r.kind, sku: r.sku, offerId: r.offerId }),
+      body: JSON.stringify({ action, kind: r.kind, sku: r.sku, offerId: r.offerId, scheduleAt }),
     }).then(readJson);
     setBusy(null);
     if (res.error) return setError(res.error);
     if (action === "remove") setRows((x) => x?.filter((y) => key(y) !== key(r)) ?? null);
-    else setDone({ ...done, [key(r)]: res.url });
+    else setDone({ ...done, [key(r)]: action === "schedule" ? "https://www.ebay.com/sh/lst/scheduled" : res.url });
   }
 
   const saved = rows?.filter((r) => r.kind === "saved") ?? [];
@@ -60,7 +65,7 @@ export default function SavedPage() {
       </div>
       {done[key(r)] ? (
         <a className="ok" href={done[key(r)]} target="_blank">
-          Live on eBay (editable in Seller Hub)
+          {done[key(r)].includes("/sh/lst/scheduled") ? "Scheduled in Seller Hub (open Listings > Scheduled)" : "Live on eBay (editable in Seller Hub)"}
         </a>
       ) : busy === key(r) ? (
         <span className="muted">Working...</span>
@@ -82,11 +87,21 @@ export default function SavedPage() {
       {rows && (
         <>
           <h2>Not published yet ({saved.length})</h2>
+          {saved.length > 0 && (
+            <p className="muted">
+              Scheduled listings go live at 9 AM on{" "}
+              <input type="date" value={day} min={scheduleBounds().min} max={scheduleBounds().max} onChange={(e) => setDay(e.target.value)} />. Until then they
+              wait in Seller Hub under Listings &gt; Scheduled, where you can edit them.
+            </p>
+          )}
           {saved.length === 0 && <p className="muted">Nothing saved right now.</p>}
           {saved.map((r) =>
             card(
               r,
               <>
+                <button disabled={!!busy || !day} onClick={() => act(r, "schedule")}>
+                  Send to Seller Hub (scheduled)
+                </button>
                 <button className="primary" disabled={!!busy} onClick={() => act(r, "publish")}>
                   Publish live
                 </button>

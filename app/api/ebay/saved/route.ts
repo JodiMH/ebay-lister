@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ebay } from "@/lib/ebay";
 import { moveToClassic, publishSaved } from "@/lib/publish";
 import { deleteSaved, getSaved, listSaved } from "@/lib/saved-store";
-import { itemUrl } from "@/lib/trading";
+import { checkSchedule, itemUrl } from "@/lib/trading";
 
 export const maxDuration = 120;
 
@@ -46,19 +46,19 @@ export async function GET() {
   }
 }
 
-// { action: "publish" | "remove" | "move", kind, sku, offerId }
+// { action: "publish" | "schedule" | "remove" | "move", kind, sku, offerId, scheduleAt }
 export async function POST(req: Request) {
-  const { action, kind, sku, offerId } = (await req.json()) as { action: string; kind: Row["kind"]; sku: string; offerId?: string };
+  const { action, kind, sku, offerId, scheduleAt } = (await req.json()) as { action: string; kind: Row["kind"]; sku: string; offerId?: string; scheduleAt?: string };
   try {
     if (kind === "saved") {
       if (action === "remove") {
         await deleteSaved(sku);
         return NextResponse.json({ ok: true });
       }
-      if (action === "publish") {
+      if (action === "publish" || action === "schedule") {
         const l = await getSaved(sku);
         if (!l) throw new Error("That saved listing wasn't found.");
-        const id = await publishSaved(l);
+        const id = await publishSaved(l, action === "schedule" ? checkSchedule(scheduleAt) : null);
         return NextResponse.json({ url: itemUrl(id) });
       }
     }

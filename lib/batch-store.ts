@@ -22,7 +22,7 @@ export type BatchItem = {
   boxNumber?: string;
   itemNumber?: string;
   notes: string;
-  status: "new" | "generating" | "ready" | "error" | "saved" | "published";
+  status: "new" | "generating" | "ready" | "error" | "saved" | "scheduled" | "published";
   listing?: Listing;
   usage?: { input: number; output: number; searches: number };
   error?: string;
@@ -119,4 +119,23 @@ export function skuFrom(box?: string | null, item?: string | null): string | nul
   if (!b) return null;
   const i = clean(item) || Math.random().toString(36).slice(2, 6).toUpperCase();
   return `B${b}-${i}`;
+}
+
+// Start time for a scheduled listing: 9 AM local time on the chosen day (yyyy-mm-dd),
+// kept inside eBay's 3 week limit.
+export function scheduleIso(day: string) {
+  const [y, m, d] = day.split("-").map(Number);
+  const t = new Date(y, m - 1, d, 9, 0, 0).getTime();
+  const max = Date.now() + 21 * 86_400_000 - 3_600_000;
+  return new Date(Math.min(t, max)).toISOString();
+}
+
+export function defaultScheduleDay() {
+  const d = new Date(Date.now() + 20 * 86_400_000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function scheduleBounds() {
+  const f = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return { min: f(new Date(Date.now() + 86_400_000)), max: f(new Date(Date.now() + 20 * 86_400_000)) };
 }
