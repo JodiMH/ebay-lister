@@ -69,6 +69,7 @@ export default function Home() {
   const [zip, setZip] = useState("");
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [mainId, setMainId] = useState<string | null>(null);
+  const [stickyId, setStickyId] = useState<string | null>(null);
   const [batchItemId, setBatchItemId] = useState<string | null>(null);
   const pendingListing = useRef<Listing | null>(null);
   const [over, setOver] = useState(false);
@@ -105,6 +106,7 @@ export default function Home() {
       setBatchItemId(f.batchItemId);
       setPhotos(f.photos.map((p) => ({ id: p.id, preview: p.preview, url: p.url, access: p.access, bgScore: p.bgScore })));
       setMainId(f.mainId ?? null);
+      setStickyId(f.stickyId ?? null);
       setNotes(f.notes);
       if (f.listing) {
         applyListing(f.listing, f.usage ?? null);
@@ -183,10 +185,14 @@ export default function Home() {
   }, []);
 
   // Main photo: the one you starred, otherwise the clearest background-removed shot, otherwise the first.
-  const uploaded = photos.filter((p) => p.url);
+  // The box-number sticky note photo always goes last.
+  const allUploaded = photos.filter((p) => p.url);
+  const sticky = allUploaded.find((p) => p.id === stickyId);
+  const uploaded = allUploaded.filter((p) => p !== sticky);
   const autoMain = uploaded.reduce<Photo | null>((best, p) => ((p.bgScore ?? 0) >= 0.85 && (p.bgScore ?? 0) > (best?.bgScore ?? 0) ? p : best), null);
   const main = uploaded.find((p) => p.id === mainId) ?? autoMain ?? uploaded[0];
-  const ready = main ? [main, ...uploaded.filter((p) => p !== main)] : uploaded;
+  const ordered = main ? [main, ...uploaded.filter((p) => p !== main)] : uploaded;
+  const ready = sticky ? [...ordered, sticky] : ordered;
   const uploading = photos.some((p) => !p.url && !p.error);
 
   async function generate() {
@@ -195,13 +201,17 @@ export default function Home() {
     setResult(null);
     setOfferId(undefined);
     try {
+      const sent = ready;
       const r = await fetch("/api/generate", {
         method: "POST",
-        body: JSON.stringify({ photos: ready.map((p) => ({ url: p.url, access: p.access })), notes }),
+        body: JSON.stringify({ photos: sent.map((p) => ({ url: p.url, access: p.access })), notes }),
       }).then(readJson);
       if (r.error) throw new Error(r.error);
       const l: Listing = r.listing;
       applyListing(l, r.usage);
+      // Claude spotted the sticky note photo (numbered in the order sent).
+      const sn = l.ebay.sticky_note_photo;
+      if (sn && !stickyId && sent[sn - 1]) setStickyId(sent[sn - 1].id);
       if (batchItemId) updateBatchItem(batchItemId, { listing: l, usage: r.usage, status: "ready", error: undefined });
       if (setup?.connected) await searchCategories(l.ebay.category_query, l);
     } catch (e) {
@@ -415,6 +425,16 @@ export default function Home() {
                     onClick={() => setMainId(p.id)}
                   >
                     {main?.id === p.id ? "★ Main" : "☆"}
+                  </button>
+                )}
+                {p.url && (
+                  <button
+                    className="star"
+                    title="Box-number sticky note: always the last photo"
+                    style={{ left: "auto", right: 2 }}
+                    onClick={() => setStickyId(stickyId === p.id ? null : p.id)}
+                  >
+                    {stickyId === p.id ? "📝 Last" : "📝"}
                   </button>
                 )}
               </div>

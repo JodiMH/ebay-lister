@@ -28,6 +28,8 @@ export const ListingSchema = z.object({
   }),
   ebay: z.object({
     category_query: z.string(),
+    sticky_note_photo: z.number().int().nullable().optional(),
+    box_number: z.string().nullable().optional(),
     suggested_price: z.number(),
     condition: z.string(),
     condition_description: z.string(),

@@ -178,10 +178,12 @@ export default function BatchPage() {
       const photos = ready.map((p) => (p.thumbUrl ? { url: p.thumbUrl, access: p.thumbAccess } : { url: p.url, access: p.access }));
       const r = await fetch("/api/group", { method: "POST", body: JSON.stringify({ photos }) }).then(readJson);
       if (r.error) throw new Error(r.error);
-      const items: BatchItem[] = r.items.map((it: { label: string; photos: number[] }) => ({
+      const items: BatchItem[] = r.items.map((it: { label: string; photos: number[]; sticky_note_photo: number | null; box_number: string | null }) => ({
         id: newId(),
         label: it.label,
         photoIds: it.photos.map((n) => ready[n - 1].id),
+        stickyId: it.sticky_note_photo ? ready[it.sticky_note_photo - 1]?.id : undefined,
+        boxNumber: it.box_number ?? undefined,
         notes: "",
         status: "new",
       }));
@@ -206,7 +208,9 @@ export default function BatchPage() {
   }
 
   async function writeOne(item: BatchItem) {
-    const photos = orderedPhotos(item, ref.current.photos).slice(0, 12);
+    // Claude sees up to 12 photos; keep the sticky note (last) in the set.
+    const all = orderedPhotos(item, ref.current.photos);
+    const photos = all.length > 12 ? [...all.slice(0, 11), all[all.length - 1]] : all;
     if (!photos.length) return;
     patchItem(item.id, { status: "generating", error: undefined });
     try {
@@ -240,6 +244,7 @@ export default function BatchPage() {
         preview: previewOf(p),
       })),
       mainId: photos[0]?.id,
+      stickyId: item.stickyId,
       notes: item.notes,
       listing: item.listing,
       usage: item.usage,
@@ -339,7 +344,7 @@ export default function BatchPage() {
                   </span>
                 </div>
                 <div className="thumbs">
-                  {item.photoIds.map((pid) => {
+                  {[...ordered.map((p) => p.id), ...item.photoIds.filter((id) => !ordered.some((p) => p.id === id))].map((pid) => {
                     const p = photo(pid);
                     if (!p) return null;
                     return (
@@ -347,8 +352,16 @@ export default function BatchPage() {
                         <img
                           src={previewOf(p)}
                           alt=""
-                          style={{ outline: pid === mainId ? "3px solid var(--accent)" : undefined }}
+                          style={{ outline: pid === mainId ? "3px solid var(--accent)" : pid === item.stickyId ? "3px dashed #b4560a" : undefined }}
                         />
+                        <button
+                          className="star"
+                          title="Box-number sticky note: always the last photo"
+                          style={{ left: "auto", right: 2 }}
+                          onClick={() => patchItem(item.id, { stickyId: item.stickyId === pid ? undefined : pid })}
+                        >
+                          {pid === item.stickyId ? "📝 Last" : "📝"}
+                        </button>
                         <button className="star" style={{ top: 2, bottom: "auto" }} onClick={() => patchItem(item.id, { mainId: pid })}>
                           {pid === mainId ? "★" : "☆"}
                         </button>
@@ -370,6 +383,16 @@ export default function BatchPage() {
                       </div>
                     );
                   })}
+                </div>
+                <div className="row" style={{ marginTop: 6 }}>
+                  <span className="muted">Box #</span>
+                  <input
+                    style={{ width: 90 }}
+                    value={item.boxNumber ?? ""}
+                    placeholder="none"
+                    onChange={(e) => patchItem(item.id, { boxNumber: e.target.value || undefined })}
+                  />
+                  <span className="muted">📝 marks the sticky note photo, which always goes last.</span>
                 </div>
                 {item.photoIds.length > 12 && <p className="flag">Only the first 12 photos are used. Move extras to another item.</p>}
                 <label>Notes for Claude (measurements, identifiers, flaws)</label>

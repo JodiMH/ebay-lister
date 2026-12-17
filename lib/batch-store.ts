@@ -18,6 +18,8 @@ export type BatchItem = {
   label: string;
   photoIds: string[];
   mainId?: string;
+  stickyId?: string; // box-number sticky note photo, always shown last
+  boxNumber?: string;
   notes: string;
   status: "new" | "generating" | "ready" | "error" | "saved" | "published";
   listing?: Listing;
@@ -33,6 +35,7 @@ export type Prefill = {
   batchItemId: string;
   photos: { id: string; url: string; access: "public" | "private"; bgScore?: number; preview: string }[];
   mainId?: string;
+  stickyId?: string;
   notes: string;
   listing?: Listing;
   usage?: BatchItem["usage"];
@@ -95,10 +98,13 @@ export async function updateBatchItem(id: string, patch: Partial<BatchItem>) {
   await pushBatch(batch, updatedAt).catch(() => {});
 }
 
-// Main photo: chosen one, else clearest background-removed shot, else first.
+// Main photo: chosen one, else clearest background-removed shot, else first. Sticky note photo always last.
 export function orderedPhotos(item: BatchItem, photos: BatchPhoto[]): BatchPhoto[] {
-  const list = item.photoIds.map((id) => photos.find((p) => p.id === id)).filter((p): p is BatchPhoto => !!p && !!p.url);
+  const all = item.photoIds.map((id) => photos.find((p) => p.id === id)).filter((p): p is BatchPhoto => !!p && !!p.url);
+  const sticky = all.find((p) => p.id === item.stickyId);
+  const list = all.filter((p) => p !== sticky);
   const auto = list.reduce<BatchPhoto | null>((best, p) => ((p.bgScore ?? 0) >= 0.85 && (p.bgScore ?? 0) > (best?.bgScore ?? 0) ? p : best), null);
   const main = list.find((p) => p.id === item.mainId) ?? auto ?? list[0];
-  return main ? [main, ...list.filter((p) => p !== main)] : list;
+  const ordered = main ? [main, ...list.filter((p) => p !== main)] : list;
+  return sticky ? [...ordered, sticky] : ordered;
 }

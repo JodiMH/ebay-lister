@@ -67,6 +67,8 @@ When you have finished authentication and any market research, reply with ONE JS
   "resale_value": {"low": number, "high": number, "justification": string},
   "ebay": {
     "category_query": string (a few words eBay's category search will understand, e.g. "vintage mens denim trucker jacket"),
+    "sticky_note_photo": number or null (photo number, counting from 1 in the order given, of a handwritten sticky note showing a storage box number; null if none. Never describe this note in the listing),
+    "box_number": string or null (what that sticky note says, e.g. "12"),
     "suggested_price": number (a Buy It Now price inside the range),
     "condition": one of "NEW" | "NEW_OTHER" | "NEW_WITH_DEFECTS" | "LIKE_NEW" | "PRE_OWNED_EXCELLENT" | "USED_EXCELLENT" | "USED_VERY_GOOD" | "USED_GOOD" | "USED_ACCEPTABLE" | "PRE_OWNED_FAIR" | "FOR_PARTS_OR_NOT_WORKING",
     "condition_description": string (short, buyer facing, flaws if any),

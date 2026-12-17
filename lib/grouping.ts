@@ -8,6 +8,8 @@ const GroupsSchema = z.object({
     z.object({
       label: z.string(),
       photos: z.array(z.number().int()),
+      sticky_note_photo: z.number().int().nullable(),
+      box_number: z.string().nullable(),
     }),
   ),
 });
@@ -29,7 +31,9 @@ export async function groupPhotos(thumbs: string[]): Promise<Groups> {
       "Each item usually has several photos: front, back, tags/labels, details and flaws, and sometimes a background-removed shot. " +
       "Group the photos by physical item. Tag and close-up photos belong with the item whose color, fabric, print or brand matches. " +
       "Photos are often taken in order, so neighbouring photos are likely the same item, but trust what you see. " +
-      "Use every photo number exactly once. Give each item a short label like \"Levi's 501 jeans, blue\".",
+      "Use every photo number exactly once. Give each item a short label like \"Levi's 501 jeans, blue\". " +
+      "The seller often adds a photo of a handwritten sticky note with a box number (a storage location). It is usually taken right after that item's photos; " +
+      "include it in that item, set sticky_note_photo to its photo number and box_number to what is written (e.g. \"12\" or \"B-4\"). Use null when an item has none.",
   });
 
   const msg = await client.messages.parse({
@@ -45,12 +49,13 @@ export async function groupPhotos(thumbs: string[]): Promise<Groups> {
   const n = thumbs.length;
   const used = new Set<number>();
   const items = msg.parsed_output.items
-    .map((it) => ({
-      label: it.label,
-      photos: it.photos.filter((p) => p >= 1 && p <= n && !used.has(p) && (used.add(p), true)),
-    }))
+    .map((it) => {
+      const photos = it.photos.filter((p) => p >= 1 && p <= n && !used.has(p) && (used.add(p), true));
+      const sticky = it.sticky_note_photo && photos.includes(it.sticky_note_photo) ? it.sticky_note_photo : null;
+      return { label: it.label, photos, sticky_note_photo: sticky, box_number: it.box_number };
+    })
     .filter((it) => it.photos.length);
   const leftover = Array.from({ length: n }, (_, i) => i + 1).filter((p) => !used.has(p));
-  if (leftover.length) items.push({ label: "Unsorted photos", photos: leftover });
+  if (leftover.length) items.push({ label: "Unsorted photos", photos: leftover, sticky_note_photo: null, box_number: null });
   return { items };
 }
