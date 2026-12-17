@@ -259,10 +259,28 @@ export default function BatchPage() {
 
   function clearBatch() {
     if (!confirm("Clear this whole batch? Items already sent to eBay stay on eBay.")) return;
-    setBatch({ photos: [], items: [] });
+    setBatch((b) => ({ photos: [], items: [], cleared: [...(b.cleared ?? []), ...b.photos.map((p) => p.id), ...b.items.map((i) => i.id)].slice(-2000) }));
+  }
+
+  // Takes out items that are live or scheduled on eBay and deletes their stored photos.
+  // eBay keeps its own copy of listing photos, so the listings aren't affected.
+  async function clearListed() {
+    const done = batch.items.filter((i) => i.status === "published" || i.status === "scheduled");
+    if (!done.length) return;
+    const ids = new Set(done.flatMap((i) => i.photoIds));
+    if (!confirm(`Clear ${done.length} listed item${done.length > 1 ? "s" : ""} and delete their ${ids.size} photos from this app?\n\nThe listings on eBay keep their photos. Items not listed yet stay here.`)) return;
+    const urls = batch.photos.filter((p) => ids.has(p.id)).flatMap((p) => [p.url, p.thumbUrl]).filter((u): u is string => !!u);
+    setBatch((b) => ({
+      photos: b.photos.filter((p) => !ids.has(p.id)),
+      items: b.items.filter((i) => !done.some((d) => d.id === i.id)),
+      cleared: [...(b.cleared ?? []), ...ids, ...done.map((d) => d.id)].slice(-2000),
+    }));
+    const r = await fetch("/api/photo/delete", { method: "POST", body: JSON.stringify({ urls }) }).then(readJson).catch((e) => ({ error: (e as Error).message }));
+    if (r.error) alert(`The items were cleared, but some photos couldn't be deleted from storage: ${r.error}`);
   }
 
   const photo = (id: string) => batch.photos.find((p) => p.id === id);
+  const listedCount = batch.items.filter((i) => i.status === "published" || i.status === "scheduled").length;
   const toWrite = batch.items.filter((i) => i.status === "new" || i.status === "error").length;
   const usage = batch.items.reduce((n, i) => n + (i.usage ? 1 : 0), 0);
 
@@ -307,6 +325,7 @@ export default function BatchPage() {
           <button className="primary" disabled={ready.length < 2 || pending > 0 || !!busy} onClick={sortPhotos}>
             {batch.items.length ? "Re-sort all photos" : "Sort into items"}
           </button>
+          {listedCount > 0 && <button onClick={clearListed}>Clear listed items ({listedCount})</button>}
           {batch.photos.length > 0 && <button onClick={clearBatch}>Clear batch</button>}
         </div>
         {batch.items.length > 0 && <p className="muted">Re-sorting replaces the current items and any listings already written.</p>}

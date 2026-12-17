@@ -28,7 +28,8 @@ export type BatchItem = {
   error?: string;
   ebayUrl?: string;
 };
-export type Batch = { photos: BatchPhoto[]; items: BatchItem[] };
+// cleared: ids of items and photos removed on purpose, so a merge with another device's copy doesn't bring them back.
+export type Batch = { photos: BatchPhoto[]; items: BatchItem[]; cleared?: string[] };
 
 export const PREFILL_KEY = "ebay-lister-prefill";
 
@@ -66,6 +67,10 @@ export async function fetchBatch(): Promise<{ batch: Batch; updatedAt: string }>
 // Combines two copies of a batch: keeps everything from both, preferring `mine` where they overlap,
 // and makes sure each photo belongs to only one item.
 export function mergeBatch(mine: Batch, theirs: Batch): Batch {
+  const cleared = [...new Set([...(mine.cleared ?? []), ...(theirs.cleared ?? [])])].slice(-2000);
+  const gone = new Set(cleared);
+  mine = { ...mine, photos: mine.photos.filter((p) => !gone.has(p.id)), items: mine.items.filter((i) => !gone.has(i.id)) };
+  theirs = { ...theirs, photos: theirs.photos.filter((p) => !gone.has(p.id)), items: theirs.items.filter((i) => !gone.has(i.id)) };
   const photos = [...mine.photos];
   for (const p of theirs.photos) {
     const i = photos.findIndex((x) => x.id === p.id);
@@ -75,7 +80,7 @@ export function mergeBatch(mine: Batch, theirs: Batch): Batch {
   const items = [...mine.items, ...theirs.items.filter((t) => !mine.items.some((m) => m.id === t.id))];
   const seen = new Set<string>();
   for (const it of items) it.photoIds = it.photoIds.filter((id) => !seen.has(id) && (seen.add(id), true));
-  return { photos, items: items.filter((i) => i.photoIds.length) };
+  return { photos, items: items.filter((i) => i.photoIds.length), cleared };
 }
 
 // Saves; on a conflict (other device saved in between) merges and retries once.
