@@ -16,6 +16,7 @@ export async function GET(req: Request) {
         `RuName looks ${/^https?:/i.test(ru) ? "WRONG: it is a web address, it must be the RuName code" : /\s/.test(ru) ? "WRONG: it contains spaces" : "OK in format"}`,
         ...secretHints(id),
         await tokenHint(),
+        blobHint(),
         `Scopes: ${(p.get("scope") ?? "").split(" ").join("\n        ")}`,
       ];
       return new NextResponse(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -47,4 +48,9 @@ async function tokenHint(): Promise<string> {
   if (!rt) return "eBay connection: none saved yet";
   const t = rt.token;
   return `eBay connection: ${t.length} characters, starts ${t.slice(0, 6)}..., ends ...${t.slice(-3)} (from ${rt.source})`;
+}
+
+function blobHint(): string {
+  const names = Object.keys(process.env).filter((k) => /BLOB/i.test(k) || k.endsWith("_READ_WRITE_TOKEN"));
+  return `Photo storage settings found: ${names.length ? names.join(", ") : "none (connect a Blob store to this project and redeploy)"}`;
 }

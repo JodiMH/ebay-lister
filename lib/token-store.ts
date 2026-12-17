@@ -2,6 +2,7 @@
 // The token is encrypted (AES-256-GCM, key derived from the eBay Cert ID and APP_PASSWORD)
 // and stored as a private blob when the store allows it.
 import { get, put } from "@vercel/blob";
+import { blobConfigured, blobToken } from "./blob-token";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 
 const PATH = "ebay/connection.json";
@@ -28,18 +29,18 @@ export async function saveRefreshToken(token: string, expiresInSec?: number) {
   const body = JSON.stringify({ savedAt: new Date().toISOString(), expiresInSec, box: encrypt(token) });
   const opts = { contentType: "application/json", addRandomSuffix: false, allowOverwrite: true } as const;
   try {
-    await put(PATH, body, { ...opts, access: "private" });
+    await put(PATH, body, { ...opts, access: "private", token: blobToken() });
   } catch {
     // Store only supports public blobs; the content is encrypted either way.
-    await put(PATH, body, { ...opts, access: "public", cacheControlMaxAge: 60 });
+    await put(PATH, body, { ...opts, access: "public", cacheControlMaxAge: 60, token: blobToken() });
   }
 }
 
 export async function loadRefreshToken(): Promise<{ token: string; savedAt: string } | null> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) return null;
+  if (!blobConfigured()) return null;
   for (const access of ["private", "public"] as const) {
     try {
-      const r = await get(PATH, { access, useCache: false });
+      const r = await get(PATH, { access, useCache: false, token: blobToken() });
       if (!r || r.statusCode !== 200) continue;
       const json = JSON.parse(await new Response(r.stream).text());
       return { token: decrypt(json.box), savedAt: json.savedAt };

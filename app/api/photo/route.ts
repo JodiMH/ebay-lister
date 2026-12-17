@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { savePhoto } from "@/lib/photos";
+import { blobConfigured } from "@/lib/blob-token";
 
 // Receives one shrunk JPEG from the browser and stores it in Vercel Blob.
 export async function POST(req: Request) {
-  if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) {
+  if (!blobConfigured()) {
     return NextResponse.json(
       { error: "No Blob store is connected. In Vercel: Storage > your Blob store > Connect Project, then redeploy." },
       { status: 500 },

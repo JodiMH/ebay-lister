@@ -1,6 +1,7 @@
 // Photo storage in Vercel Blob. Works with public stores (URLs go straight to Claude and eBay)
 // and private stores (the app reads the bytes itself and hands them over).
 import { get, put } from "@vercel/blob";
+import { blobToken } from "./blob-token";
 
 export type Photo = { url: string; access: "public" | "private" };
 
@@ -9,13 +10,13 @@ export async function savePhoto(name: string, bytes: ArrayBuffer): Promise<Photo
   const opts = { contentType: "image/jpeg", addRandomSuffix: true } as const;
   let publicError: unknown;
   try {
-    const r = await put(pathname, bytes, { ...opts, access: "public" });
+    const r = await put(pathname, bytes, { ...opts, access: "public", token: blobToken() });
     return { url: r.url, access: "public" };
   } catch (e) {
     publicError = e;
   }
   try {
-    const r = await put(pathname, bytes, { ...opts, access: "private" });
+    const r = await put(pathname, bytes, { ...opts, access: "private", token: blobToken() });
     return { url: r.url, access: "private" };
   } catch (e) {
     throw new Error(`Photo upload failed. Public: ${(publicError as Error).message} Private: ${(e as Error).message}`);
@@ -28,7 +29,7 @@ export async function readPhoto(p: Photo): Promise<Buffer> {
     if (!r.ok) throw new Error(`Could not read photo (${r.status})`);
     return Buffer.from(await r.arrayBuffer());
   }
-  const r = await get(p.url, { access: "private" });
+  const r = await get(p.url, { access: "private", token: blobToken() });
   if (!r || r.statusCode !== 200) throw new Error("Could not read photo from storage");
   return Buffer.from(await new Response(r.stream).arrayBuffer());
 }
