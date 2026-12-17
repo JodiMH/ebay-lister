@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Listing } from "@/lib/listing-schema";
 import { readJson, shrink, uploadPhoto } from "@/lib/client-photos";
-import { PREFILL_KEY, updateBatchItem, type Prefill } from "@/lib/batch-store";
+import { PREFILL_KEY, skuFrom, updateBatchItem, type Prefill } from "@/lib/batch-store";
 
 type Opt = { id: string; name: string };
 type Setup = { connected: boolean; error?: string; fulfillment?: Opt[]; payment?: Opt[]; returns?: Opt[]; locations?: Opt[] };
@@ -72,6 +72,7 @@ export default function Home() {
   const [stickyId, setStickyId] = useState<string | null>(null);
   const [batchItemId, setBatchItemId] = useState<string | null>(null);
   const pendingListing = useRef<Listing | null>(null);
+  const prefillSku = useRef<string | null>(null);
   const [over, setOver] = useState(false);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -107,6 +108,7 @@ export default function Home() {
       setPhotos(f.photos.map((p) => ({ id: p.id, preview: p.preview, url: p.url, access: p.access, bgScore: p.bgScore })));
       setMainId(f.mainId ?? null);
       setStickyId(f.stickyId ?? null);
+      prefillSku.current = skuFrom(f.boxNumber, f.itemNumber);
       setNotes(f.notes);
       if (f.listing) {
         applyListing(f.listing, f.usage ?? null);
@@ -229,7 +231,12 @@ export default function Home() {
     setPrice(String(l.ebay.suggested_price));
     setCondition(l.ebay.condition);
     setCondDesc(l.ebay.condition_description);
-    setSku(`EL-${new Date().toISOString().slice(2, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`);
+    // SKU from the box-number sticky note when there is one.
+    setSku(
+      prefillSku.current ??
+        skuFrom(l.ebay.box_number, l.ebay.item_number) ??
+        `EL-${new Date().toISOString().slice(2, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+    );
     setCatQuery(l.ebay.category_query);
   }
 

@@ -20,6 +20,7 @@ export type BatchItem = {
   mainId?: string;
   stickyId?: string; // box-number sticky note photo, always shown last
   boxNumber?: string;
+  itemNumber?: string;
   notes: string;
   status: "new" | "generating" | "ready" | "error" | "saved" | "published";
   listing?: Listing;
@@ -36,6 +37,8 @@ export type Prefill = {
   photos: { id: string; url: string; access: "public" | "private"; bgScore?: number; preview: string }[];
   mainId?: string;
   stickyId?: string;
+  boxNumber?: string;
+  itemNumber?: string;
   notes: string;
   listing?: Listing;
   usage?: BatchItem["usage"];
@@ -107,4 +110,13 @@ export function orderedPhotos(item: BatchItem, photos: BatchPhoto[]): BatchPhoto
   const main = list.find((p) => p.id === item.mainId) ?? auto ?? list[0];
   const ordered = main ? [main, ...list.filter((p) => p !== main)] : list;
   return sticky ? [...ordered, sticky] : ordered;
+}
+
+// SKU (eBay Custom label) from the sticky note: "B12-3", or "B12-X7Q2" when there's no item number.
+export function skuFrom(box?: string | null, item?: string | null): string | null {
+  const clean = (v?: string | null) => (v ?? "").toUpperCase().replace(/^(BOX|B)\s*#?\s*/i, "").replace(/^#/, "").replace(/[^A-Z0-9]+/g, "");
+  const b = clean(box);
+  if (!b) return null;
+  const i = clean(item) || Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `B${b}-${i}`;
 }

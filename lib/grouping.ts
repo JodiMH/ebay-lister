@@ -10,6 +10,7 @@ const GroupsSchema = z.object({
       photos: z.array(z.number().int()),
       sticky_note_photo: z.number().int().nullable(),
       box_number: z.string().nullable(),
+      item_number: z.string().nullable(),
     }),
   ),
 });
@@ -33,7 +34,7 @@ export async function groupPhotos(thumbs: string[]): Promise<Groups> {
       "Photos are often taken in order, so neighbouring photos are likely the same item, but trust what you see. " +
       "Use every photo number exactly once. Give each item a short label like \"Levi's 501 jeans, blue\". " +
       "The seller often adds a photo of a handwritten sticky note with a box number (a storage location). It is usually taken right after that item's photos; " +
-      "include it in that item, set sticky_note_photo to its photo number and box_number to what is written (e.g. \"12\" or \"B-4\"). Use null when an item has none.",
+      "include it in that item, set sticky_note_photo to its photo number, box_number to the box written on it (e.g. \"12\") and item_number to an item number if one is written too (e.g. \"3\"). Use null for anything not on the note.",
   });
 
   const msg = await client.messages.parse({
@@ -52,10 +53,10 @@ export async function groupPhotos(thumbs: string[]): Promise<Groups> {
     .map((it) => {
       const photos = it.photos.filter((p) => p >= 1 && p <= n && !used.has(p) && (used.add(p), true));
       const sticky = it.sticky_note_photo && photos.includes(it.sticky_note_photo) ? it.sticky_note_photo : null;
-      return { label: it.label, photos, sticky_note_photo: sticky, box_number: it.box_number };
+      return { label: it.label, photos, sticky_note_photo: sticky, box_number: it.box_number, item_number: it.item_number };
     })
     .filter((it) => it.photos.length);
   const leftover = Array.from({ length: n }, (_, i) => i + 1).filter((p) => !used.has(p));
-  if (leftover.length) items.push({ label: "Unsorted photos", photos: leftover, sticky_note_photo: null, box_number: null });
+  if (leftover.length) items.push({ label: "Unsorted photos", photos: leftover, sticky_note_photo: null, box_number: null, item_number: null });
   return { items };
 }

@@ -178,12 +178,13 @@ export default function BatchPage() {
       const photos = ready.map((p) => (p.thumbUrl ? { url: p.thumbUrl, access: p.thumbAccess } : { url: p.url, access: p.access }));
       const r = await fetch("/api/group", { method: "POST", body: JSON.stringify({ photos }) }).then(readJson);
       if (r.error) throw new Error(r.error);
-      const items: BatchItem[] = r.items.map((it: { label: string; photos: number[]; sticky_note_photo: number | null; box_number: string | null }) => ({
+      const items: BatchItem[] = r.items.map((it: { label: string; photos: number[]; sticky_note_photo: number | null; box_number: string | null; item_number: string | null }) => ({
         id: newId(),
         label: it.label,
         photoIds: it.photos.map((n) => ready[n - 1].id),
         stickyId: it.sticky_note_photo ? ready[it.sticky_note_photo - 1]?.id : undefined,
         boxNumber: it.box_number ?? undefined,
+        itemNumber: it.item_number ?? undefined,
         notes: "",
         status: "new",
       }));
@@ -245,6 +246,8 @@ export default function BatchPage() {
       })),
       mainId: photos[0]?.id,
       stickyId: item.stickyId,
+      boxNumber: item.boxNumber,
+      itemNumber: item.itemNumber,
       notes: item.notes,
       listing: item.listing,
       usage: item.usage,
@@ -392,7 +395,14 @@ export default function BatchPage() {
                     placeholder="none"
                     onChange={(e) => patchItem(item.id, { boxNumber: e.target.value || undefined })}
                   />
-                  <span className="muted">📝 marks the sticky note photo, which always goes last.</span>
+                  <span className="muted">Item #</span>
+                  <input
+                    style={{ width: 70 }}
+                    value={item.itemNumber ?? ""}
+                    placeholder="none"
+                    onChange={(e) => patchItem(item.id, { itemNumber: e.target.value || undefined })}
+                  />
+                  <span className="muted">Used as the eBay SKU. 📝 marks the sticky note photo, which always goes last.</span>
                 </div>
                 {item.photoIds.length > 12 && <p className="flag">Only the first 12 photos are used. Move extras to another item.</p>}
                 <label>Notes for Claude (measurements, identifiers, flaws)</label>
