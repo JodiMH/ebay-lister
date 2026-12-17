@@ -36,7 +36,7 @@ export async function saveRefreshToken(token: string, expiresInSec?: number) {
 }
 
 export async function loadRefreshToken(): Promise<{ token: string; savedAt: string } | null> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return null;
+  if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) return null;
   for (const access of ["private", "public"] as const) {
     try {
       const r = await get(PATH, { access, useCache: false });
