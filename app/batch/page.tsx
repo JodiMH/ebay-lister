@@ -41,6 +41,7 @@ export default function BatchPage() {
   const updatedAt = useRef("");
   const dirty = useRef(false);
   const saving = useRef(false);
+  const importedOld = useRef(false);
 
   // Keep this device's local previews when taking in a copy from the server.
   const withLocalThumbs = (incoming: Batch) => ({
@@ -71,9 +72,9 @@ export default function BatchPage() {
         if (old?.photos?.some((p) => p.url)) {
           old.photos = old.photos.filter((p) => p.url);
           dirty.current = true;
+          importedOld.current = true;
           setBatch((b) => mergeBatch(b, old));
-        }
-        localStorage.removeItem(OLD_KEY);
+        } else localStorage.removeItem(OLD_KEY);
       } catch {
         // ignore a damaged old copy
       }
@@ -106,6 +107,10 @@ export default function BatchPage() {
       try {
         const r = await pushBatch(ref.current, updatedAt.current);
         updatedAt.current = r.updatedAt;
+        if (importedOld.current) {
+          importedOld.current = false;
+          localStorage.removeItem("ebay-lister-batch");
+        }
         // If the other device had changes, show the merged result.
         if (JSON.stringify(r.batch.items) !== JSON.stringify(ref.current.items) || r.batch.photos.length !== ref.current.photos.length) {
           setBatch(withLocalThumbs(mergeBatch(ref.current, r.batch)));
