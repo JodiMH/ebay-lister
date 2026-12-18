@@ -8,6 +8,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       <p className="sub">Enter the app password (APP_PASSWORD in Vercel).</p>
       <form className="card" method="post" action="/api/login">
         <input type="hidden" name="next" value={next ?? "/"} />
+        {/* Lets the browser's password manager save and fill this sign-in. */}
+        <input name="username" autoComplete="username" defaultValue="ebay-lister" readOnly hidden />
         <label htmlFor="pw">Password</label>
         <input id="pw" name="password" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus required />
         {error && <p className="err">That password didn&apos;t match. Check it in Vercel under Settings, Environment Variables.</p>}
