@@ -3,7 +3,7 @@ import { LISTING_RULES, OUTPUT_CONTRACT } from "./prompt";
 import { ListingSchema, type Listing } from "./listing-schema";
 import { readPhoto, type Photo } from "./photos";
 
-export const MODEL = "claude-opus-5-5";
+export const MODEL = "claude-sonnet-5-5"; // chosen to cut cost (was Opus 5.5)
 
 export function makeClient() {
   const apiKey = process.env.ANTHROPIC_API_KEY?.replace(/\s+/g, "");

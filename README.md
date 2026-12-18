@@ -5,7 +5,7 @@ Drop photos of an item, Claude authenticates it and writes the listing in your r
 ## How it works
 
 1. Photos are shrunk in the browser to 1600px and uploaded to Vercel Blob.
-2. `/api/generate` sends the photo URLs and your notes to Claude (Opus 5.5) with your listing rules (`lib/prompt.ts`) and web search for sold comps.
+2. `/api/generate` sends the photo URLs and your notes to Claude (Sonnet 5.5) with your listing rules (`lib/prompt.ts`) and web search for sold comps.
 3. You review: title (SEO-Classic or Trend-Aware), description, keywords, price, eBay category, item specifics, condition.
 4. **Publish live** lists it through eBay's Trading API as a normal fixed-price listing, editable in Seller Hub. **Save for later** keeps it in the app (Vercel Blob) on the Saved for later page (/saved). These are not Seller Hub drafts; eBay doesn't let outside apps create those.
 
