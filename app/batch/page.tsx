@@ -266,6 +266,7 @@ export default function BatchPage() {
   function clearBatch() {
     if (!confirm("Clear this whole batch? Items already sent to eBay stay on eBay.")) return;
     const urls = batch.photos.flatMap((p) => [p.url, p.thumbUrl]).filter((u): u is string => !!u);
+    dirty.current = true;
     setBatch((b) => ({ photos: [], items: [], cleared: [...(b.cleared ?? []), ...b.photos.map((p) => p.id), ...b.items.map((i) => i.id)].slice(-2000) }));
     fetch("/api/photo/delete", { method: "POST", body: JSON.stringify({ urls }) }).catch(() => {});
   }
@@ -294,6 +295,7 @@ export default function BatchPage() {
     if (!confirm(`Delete "${item.label}" and its ${item.photoIds.length} photos from this app?${onEbay ? "\n\nThe eBay listing is not affected." : "\n\nThis can't be undone."}`)) return;
     const ids = new Set(item.photoIds);
     const urls = batch.photos.filter((p) => ids.has(p.id)).flatMap((p) => [p.url, p.thumbUrl]).filter((u): u is string => !!u);
+    dirty.current = true;
     setBatch((b) => ({
       photos: b.photos.filter((p) => !ids.has(p.id)),
       items: b.items.filter((i) => i.id !== item.id),
@@ -310,6 +312,7 @@ export default function BatchPage() {
     const ids = new Set(done.flatMap((i) => i.photoIds));
     if (!confirm(`Clear ${done.length} listed item${done.length > 1 ? "s" : ""} and delete their ${ids.size} photos from this app?\n\nThe listings on eBay keep their photos. Items not listed yet stay here.`)) return;
     const urls = batch.photos.filter((p) => ids.has(p.id)).flatMap((p) => [p.url, p.thumbUrl]).filter((u): u is string => !!u);
+    dirty.current = true;
     setBatch((b) => ({
       photos: b.photos.filter((p) => !ids.has(p.id)),
       items: b.items.filter((i) => !done.some((d) => d.id === i.id)),
