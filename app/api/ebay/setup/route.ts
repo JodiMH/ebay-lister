@@ -15,7 +15,7 @@ export async function GET() {
     const storeCategories = await getStoreCategories().catch(() => []);
     return NextResponse.json({
       connected: true,
-      fulfillment: (f.fulfillmentPolicies ?? []).map((x: any) => ({ id: x.fulfillmentPolicyId, name: x.name })),
+      fulfillment: (f.fulfillmentPolicies ?? []).map((x: any) => ({ id: x.fulfillmentPolicyId, name: x.name })).sort((a: any, b: any) => a.name.localeCompare(b.name)),
       payment: (p.paymentPolicies ?? []).map((x: any) => ({ id: x.paymentPolicyId, name: x.name })),
       returns: (r.returnPolicies ?? []).map((x: any) => ({ id: x.returnPolicyId, name: x.name })),
       locations: (l.locations ?? []).map((x: any) => ({ id: x.merchantLocationKey, name: x.name ?? x.merchantLocationKey })),
