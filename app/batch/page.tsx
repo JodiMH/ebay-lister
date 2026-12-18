@@ -259,7 +259,27 @@ export default function BatchPage() {
 
   function clearBatch() {
     if (!confirm("Clear this whole batch? Items already sent to eBay stay on eBay.")) return;
+    const urls = batch.photos.flatMap((p) => [p.url, p.thumbUrl]).filter((u): u is string => !!u);
     setBatch((b) => ({ photos: [], items: [], cleared: [...(b.cleared ?? []), ...b.photos.map((p) => p.id), ...b.items.map((i) => i.id)].slice(-2000) }));
+    fetch("/api/photo/delete", { method: "POST", body: JSON.stringify({ urls }) }).catch(() => {});
+  }
+
+  const [storage, setStorage] = useState<{ totalBytes: number; totalCount: number; unusedBytes: number; unusedCount: number } | null>(null);
+  const [cleaning, setCleaning] = useState(false);
+  const mb = (n: number) => `${(n / 1_048_576).toFixed(n < 10_485_760 ? 1 : 0)} MB`;
+  async function checkStorage() {
+    const r = await fetch("/api/storage").then(readJson).catch((e) => ({ error: (e as Error).message }));
+    if (r.error) return setError(r.error);
+    setStorage(r);
+  }
+  async function cleanStorage() {
+    if (!storage?.unusedCount) return;
+    if (!confirm(`Delete ${storage.unusedCount} left-over photos (${mb(storage.unusedBytes)})?\n\nThese aren't in this batch or in Saved for later. Listings already on eBay keep their own copies.`)) return;
+    setCleaning(true);
+    const r = await fetch("/api/storage", { method: "POST" }).then(readJson).catch((e) => ({ error: (e as Error).message }));
+    setCleaning(false);
+    if (r.error) return setError(r.error);
+    await checkStorage();
   }
 
   // Deletes one item and its stored photos from the app. Anything already on eBay stays on eBay.
@@ -343,6 +363,22 @@ export default function BatchPage() {
           {batch.photos.length > 0 && <button onClick={clearBatch}>Clear batch</button>}
         </div>
         {batch.items.length > 0 && <p className="muted">Re-sorting replaces the current items and any listings already written.</p>}
+        <p className="muted" style={{ marginTop: 10 }}>
+          {!storage ? (
+            <button onClick={checkStorage}>Check photo storage</button>
+          ) : (
+            <>
+              Photo storage: {mb(storage.totalBytes)} in {storage.totalCount} files.{" "}
+              {storage.unusedCount > 0 ? (
+                <button disabled={cleaning} onClick={cleanStorage}>
+                  {cleaning ? "Cleaning up..." : `Free up ${mb(storage.unusedBytes)} (${storage.unusedCount} left-over photos)`}
+                </button>
+              ) : (
+                "Nothing left over to clean up."
+              )}
+            </>
+          )}
+        </p>
       </section>
 
       {busy && <p className="muted">{busy}</p>}
