@@ -208,8 +208,17 @@ export default function BatchPage() {
       const src = b.items.find((i) => i.id === from)!;
       src.photoIds = src.photoIds.filter((id) => id !== photoId);
       if (src.mainId === photoId) src.mainId = undefined;
-      if (to === "__new") b.items.push({ id: newId(), label: "New item", photoIds: [photoId], notes: "", status: "new" });
+      if (src.stickyId === photoId) src.stickyId = undefined;
+      const n = b.items.filter((i) => i.label.startsWith("New item")).length;
+      if (to === "__new") b.items.push({ id: newId(), label: n ? `New item ${n + 1}` : "New item", photoIds: [photoId], notes: "", status: "new" });
       else b.items.find((i) => i.id === to)!.photoIds.push(photoId);
+      // A listing written for the old set of photos is out of date: let it be written again.
+      for (const it of b.items) {
+        if ((it.id === from || it.id === to) && it.status !== "published" && it.status !== "scheduled" && it.listing) {
+          it.status = "new";
+          it.listing = undefined;
+        }
+      }
       b.items = b.items.filter((i) => i.photoIds.length);
       return b;
     });
