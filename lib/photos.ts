@@ -14,6 +14,7 @@ export async function savePhoto(name: string, bytes: ArrayBuffer, folder = "phot
     return { url: r.url, access: "public" };
   } catch (e) {
     publicError = e;
+    if (/suspended|blocked/i.test((e as Error).message)) throw new Error(`Vercel Blob storage is paused: ${(e as Error).message}`);
   }
   try {
     const r = await put(pathname, bytes, { ...opts, access: "private", token: blobToken() });

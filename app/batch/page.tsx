@@ -86,7 +86,8 @@ export default function BatchPage() {
     const onVisible = () => document.visibilityState === "visible" && pull();
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisible);
-    const t = setInterval(pull, 20000);
+    // Every 2 minutes while the page is on screen (each check uses some of the storage allowance).
+    const t = setInterval(() => document.visibilityState === "visible" && pull(), 120_000);
     return () => {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
@@ -99,11 +100,15 @@ export default function BatchPage() {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!loaded || !dirty.current) return;
+    // While photos are still uploading, wait and save once at the end (each save uses storage allowance).
+    const uploading = ref.current.photos.some((p) => !p.url && !p.error);
     const t = setTimeout(async () => {
+      if (uploading && ref.current.photos.some((p) => !p.url && !p.error)) return setTimeout(() => setTick((n) => n + 1), 3000);
       // A save is already running: try again right after it finishes.
       if (saving.current) return setTimeout(() => setTick((n) => n + 1), 500);
       saving.current = true;
       dirty.current = false;
+      let failed = false;
       setSync("saving");
       try {
         const r = await pushBatch(ref.current, updatedAt.current);
@@ -118,15 +123,16 @@ export default function BatchPage() {
         }
         setSync(dirty.current ? "saving" : "saved");
       } catch (e) {
+        failed = true;
         dirty.current = true;
         setSync("error");
         setError(`Couldn't save the batch to your account: ${(e as Error).message}`);
-        setTimeout(() => setTick((n) => n + 1), 5000);
+        setTimeout(() => setTick((n) => n + 1), 60_000);
       } finally {
         saving.current = false;
-        if (dirty.current) setTick((n) => n + 1);
+        if (dirty.current && !failed) setTick((n) => n + 1);
       }
-    }, 800);
+    }, 3000);
     return () => clearTimeout(t);
   }, [batch, loaded, tick]);
 
