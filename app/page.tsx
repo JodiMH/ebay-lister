@@ -87,6 +87,7 @@ export default function Home() {
   const [catQuery, setCatQuery] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [storeCat, setStoreCat] = useState("");
+  const [shipPolicy, setShipPolicy] = useState(""); // this listing only; blank = your default
   const storeCatManual = useRef(false);
   const [aspects, setAspects] = useState<Aspect[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -240,6 +241,7 @@ export default function Home() {
 
   function applyListing(l: Listing, u: { input: number; output: number; searches: number } | null) {
     storeCatManual.current = false;
+    setShipPolicy("");
     setListing(l);
     setUsage(u);
     setTitle(l.titles.seo_classic);
@@ -320,7 +322,7 @@ export default function Home() {
           categoryId,
           storeCategoryId: storeCat || null,
           price: Number(price),
-          fulfillmentPolicyId: prefs.fulfillment,
+          fulfillmentPolicyId: shipPolicy || prefs.fulfillment,
           paymentPolicyId: prefs.payment,
           returnPolicyId: prefs.returns,
           merchantLocationKey: prefs.location,
@@ -621,6 +623,20 @@ export default function Home() {
                     </option>
                   ))}
                 </select>
+
+                {!!setup?.fulfillment?.length && (
+                  <>
+                    <label>Shipping for this listing</label>
+                    <select value={shipPolicy || prefs.fulfillment} onChange={(e) => setShipPolicy(e.target.value === prefs.fulfillment ? "" : e.target.value)}>
+                      {setup.fulfillment.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                          {o.id === prefs.fulfillment ? " (your default)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
 
                 {!!setup?.storeCategories?.length && (
                   <>
