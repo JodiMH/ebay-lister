@@ -283,6 +283,9 @@ export default function Home() {
       const hit = specifics.find((s) => s.name.toLowerCase() === a.name.toLowerCase());
       if (hit) v[a.name] = hit.value;
     }
+    // No brand seen in the photos: eBay's standard value is "Unbranded".
+    const brand = as.find((a) => a.name.toLowerCase() === "brand");
+    if (brand && !v[brand.name]) v[brand.name] = "Unbranded";
     setValues(v);
   }
 
