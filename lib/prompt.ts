@@ -23,6 +23,7 @@ Any collector identifier confirmed in the authentication must appear in at least
 Step 2: Generate Listing
 Titles
 - Max 80 characters including spaces
+- Capitalize the first letter of every word except "the" and "of" (unless first)
 - SEO-Classic: Brand Model/Style Category Gender Size Top Features (no brackets)
 - Trend-Aware: same facts plus 1 to 3 aesthetic/style keywords if space allows
 - Prioritize: Brand, Vintage Identifier, Category/Style, Gender, Size, Features

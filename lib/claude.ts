@@ -87,5 +87,19 @@ export async function generateListing(
 
   // Belt and braces for the "no em dashes" rule.
   const listing = JSON.parse(JSON.stringify(parsed.data).replace(/—/g, ", ")) as Listing;
+  listing.titles.seo_classic = titleCase(listing.titles.seo_classic);
+  listing.titles.trend_aware = titleCase(listing.titles.trend_aware);
   return { listing, usage: { input, output, searches } };
+}
+
+// Capitalizes the first letter of each word, except "the" and "of" (unless first).
+// Letters already in capitals (USA, Y2K, XL) are left alone.
+export function titleCase(t: string) {
+  return t
+    .split(" ")
+    .map((w, i) => {
+      if (i > 0 && /^(the|of)$/i.test(w)) return w.toLowerCase();
+      return w.replace(/^([^A-Za-z0-9]*)([a-z])/, (_, pre, c) => pre + c.toUpperCase());
+    })
+    .join(" ");
 }
