@@ -39,6 +39,7 @@ export async function fillAspects(photos: Photo[], context: string, aspects: Asp
               "Fill as many as the photos (tags, labels, fabric, style, color, details) and the listing clearly support. " +
               "Use one of the listed choices when one fits; otherwise write a short standard value. " +
               'Always look for a "Made in ..." line on tags and labels and fill Country/Region of Manufacture with the matching choice (e.g. "Made in USA" is "United States"). ' +
+              'For books, fill Edition and Special Attributes with "1st Edition" only if the listing or copyright page confirms it. ' +
               'If no brand is visible, Brand is "Unbranded". Leave out anything you would have to guess. Use the exact item specific names given.',
           },
         ],

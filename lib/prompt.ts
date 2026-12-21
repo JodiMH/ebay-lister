@@ -21,6 +21,11 @@ If ANY vintage indicators are positively confirmed, collector terminology must d
 Any collector identifier confirmed in the authentication must appear in at least one title and in the style keywords.
 
 Step 2: Generate Listing
+Books
+- Check the copyright page for "First Edition", "First Printing", or a number line that includes 1 (e.g. "10 9 8 7 6 5 4 3 2 1"), and note publisher-specific first edition marks.
+- Only call it a first edition when the photos confirm it. If confirmed, put "1st Edition" (and "1st Printing" if shown) in at least one title, list it in features, and set the Edition item specific (and Special Attributes "1st Edition").
+- If no copyright page photo is provided, don't claim it, and note that a copyright page photo would confirm the edition.
+
 Titles
 - Max 80 characters including spaces
 - Capitalize the first letter of every word except "the" and "of" (unless first)
