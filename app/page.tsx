@@ -516,6 +516,8 @@ export default function Home() {
 
         <label>Notes for Claude (measurements, identifiers, flaws)</label>
         <textarea
+          spellCheck
+          lang="en-US"
           placeholder={"P 21, L 27, S 18, A 24\nTalon zipper, small stain on left cuff"}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
@@ -562,10 +564,10 @@ export default function Home() {
             <label>
               &nbsp;<span className={`count ${title.length > 80 ? "over" : ""}`}>{title.length}/80</span>
             </label>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} />
+            <input spellCheck lang="en-US" value={title} onChange={(e) => setTitle(e.target.value)} />
 
             <label>Description (HTML sent to eBay)</label>
-            <textarea style={{ minHeight: 160 }} value={desc} onChange={(e) => setDesc(e.target.value)} />
+            <textarea spellCheck lang="en-US" style={{ minHeight: 160 }} value={desc} onChange={(e) => setDesc(e.target.value)} />
             <details>
               <summary className="muted">Preview</summary>
               <div dangerouslySetInnerHTML={{ __html: desc }} />
@@ -698,7 +700,7 @@ export default function Home() {
                   </div>
                   <div>
                     <label>Condition notes</label>
-                    <input value={condDesc} onChange={(e) => setCondDesc(e.target.value)} />
+                    <input spellCheck lang="en-US" value={condDesc} onChange={(e) => setCondDesc(e.target.value)} />
                   </div>
                 </div>
 

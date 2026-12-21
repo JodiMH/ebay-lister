@@ -532,6 +532,8 @@ export default function BatchPage() {
                 {item.photoIds.length > 24 && <p className="flag">eBay allows 24 photos per listing. The first 23 are used, plus the last photo (the sticky note).</p>}
                 <label>Notes for Claude (measurements, identifiers, flaws)</label>
                 <textarea
+                  spellCheck
+                  lang="en-US"
                   style={{ minHeight: 50 }}
                   value={item.notes}
                   onChange={(e) => patchItem(item.id, { notes: e.target.value })}
