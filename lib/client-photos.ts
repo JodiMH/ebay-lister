@@ -1,10 +1,20 @@
 // Browser-side photo helpers shared by the single-item and batch pages.
 
+// Loads a photo turned the right way up. iPhone photos are often stored sideways with a
+// "rotate me" note (EXIF orientation); this applies it so uploads aren't sideways.
+async function loadUpright(file: Blob): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    return await createImageBitmap(file);
+  }
+}
+
 // Shrinks a photo to at most 1600px on the long side as a JPEG before upload.
 // Transparent areas (from background removal) become white, the eBay standard.
 // Also scores how "background removed" it looks: share of edge pixels that are transparent or plain white.
 export async function shrink(file: File): Promise<{ blob: Blob; bgScore: number }> {
-  const bmp = await createImageBitmap(file);
+  const bmp = await loadUpright(file);
   const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
   const w = Math.round(bmp.width * scale);
   const h = Math.round(bmp.height * scale);
@@ -45,7 +55,7 @@ export async function shrink(file: File): Promise<{ blob: Blob; bgScore: number 
 
 // Small JPEG (base64, no data: prefix) for sorting and for batch thumbnails.
 export async function makeThumb(file: Blob, size = 320): Promise<string> {
-  const bmp = await createImageBitmap(file);
+  const bmp = await loadUpright(file);
   const scale = Math.min(1, size / Math.max(bmp.width, bmp.height));
   const c = document.createElement("canvas");
   c.width = Math.round(bmp.width * scale);
