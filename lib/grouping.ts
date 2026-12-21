@@ -34,7 +34,7 @@ export async function groupPhotos(thumbs: string[]): Promise<Groups> {
       "Photos are often taken in order, so neighbouring photos are likely the same item, but trust what you see. " +
       "Use every photo number exactly once. Give each item a short label like \"Levi's 501 jeans, blue\". " +
       "The seller often adds a photo of a handwritten sticky note with a box number (a storage location). It is usually taken right after that item's photos; " +
-      "include it in that item, set sticky_note_photo to its photo number, box_number to the box written on it (e.g. \"12\") and item_number to an item number if one is written too (e.g. \"3\"). Use null for anything not on the note.",
+      "include it in that item, set sticky_note_photo to its photo number, box_number to the box code exactly as written, letters included (e.g. \"12\" or \"J\") and item_number to an item number if one is written too (e.g. \"3\"). Use null for anything not on the note.",
   });
 
   const msg = await client.messages.parse({

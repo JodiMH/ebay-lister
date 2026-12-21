@@ -117,12 +117,16 @@ export function orderedPhotos(item: BatchItem, photos: BatchPhoto[]): BatchPhoto
   return sticky ? [...ordered, sticky] : ordered;
 }
 
-// SKU (eBay Custom label) from the sticky note: "12-3", or "12-X7Q2" when there's no item number.
+// SKU (eBay Custom label) from the sticky note: "12-3", "J-10", or "12-X7Q2" when there's no item number.
 export function skuFrom(box?: string | null, item?: string | null): string | null {
-  const clean = (v?: string | null) => (v ?? "").toUpperCase().replace(/^(BOX|B)\s*#?\s*/i, "").replace(/^#/, "").replace(/[^A-Z0-9]+/g, "");
+  // Keeps letters, numbers and hyphens, so a note that says "J-10" stays "J-10".
+  const clean = (v?: string | null) =>
+    (v ?? "").toUpperCase().replace(/^(BOX)\s*#?\s*/i, "").replace(/^#/, "").replace(/\s*-\s*/g, "-").replace(/[^A-Z0-9-]+/g, "").replace(/^-+|-+$/g, "");
   const b = clean(box);
   if (!b) return null;
-  const i = clean(item) || Math.random().toString(36).slice(2, 6).toUpperCase();
+  const i = clean(item);
+  if (!i && b.includes("-")) return b; // the note already holds the full code, e.g. J-10
+  if (!i) return `${b}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   return `${b}-${i}`;
 }
 

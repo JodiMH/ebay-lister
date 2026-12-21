@@ -317,7 +317,8 @@ export default function Home() {
         body: JSON.stringify({
           sku,
           title,
-          descriptionHtml: desc,
+          // The item number (SKU) goes at the bottom of the description too.
+          descriptionHtml: sku && !desc.includes(esc(sku)) ? `${desc}\n<p>Item # ${esc(sku)}</p>` : desc,
           aspects: aspectsBody,
           condition,
           conditionDescription: condDesc,
