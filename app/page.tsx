@@ -391,7 +391,9 @@ export default function Home() {
   }
 
   const settingsDone = setup?.connected && prefs.fulfillment && prefs.payment && prefs.returns && prefs.location;
-  const otherAspects = aspects.filter((a) => !a.required);
+  // Always shown up top: required ones plus the sizing basics.
+  const isMain = (a: Aspect) => a.required || /^(size type|size|department)$/i.test(a.name);
+  const otherAspects = aspects.filter((a) => !isMain(a));
 
   return (
     <main>
@@ -708,7 +710,7 @@ export default function Home() {
                     <p className="muted">* required. Separate multiple values with a semicolon.</p>
                     <div className="grid">
                       {aspects
-                        .filter((a) => a.required)
+                        .filter(isMain)
                         .map((a) => (
                           <AspectField key={a.name} a={a} value={values[a.name] ?? ""} onChange={(v) => setValues({ ...values, [a.name]: v })} />
                         ))}
@@ -773,14 +775,27 @@ function AspectField({ a, value, onChange }: { a: Aspect; value: string; onChang
   return (
     <div className={`aspect ${a.required ? "req" : ""}`}>
       <label htmlFor={id}>{a.name}</label>
-      <input id={id} list={`${id}-list`} value={value} onChange={(e) => onChange(e.target.value)} />
-      {a.values.length > 0 && (
+      {a.values.length > 0 && a.values.length <= 60 && !a.multi ? (
+        // Short list of eBay's allowed values (e.g. Size Type): a dropdown.
+        <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Choose...</option>
+          {value && !a.values.includes(value) && <option value={value}>{value}</option>}
+          {a.values.map((v) => (
+            <option key={v} value={v}>
+              {v}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input id={id} list={`${id}-list`} value={value} onChange={(e) => onChange(e.target.value)} />
+      )}
+      {a.values.length > 60 || a.multi ? (
         <datalist id={`${id}-list`}>
           {a.values.map((v) => (
             <option key={v} value={v} />
           ))}
         </datalist>
-      )}
+      ) : null}
     </div>
   );
 }
