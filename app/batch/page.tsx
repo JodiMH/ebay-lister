@@ -231,6 +231,27 @@ export default function BatchPage() {
     }
   }
 
+  // Deletes one photo from its item and from storage.
+  function deletePhoto(photoId: string) {
+    const p = batch.photos.find((x) => x.id === photoId);
+    if (!confirm("Delete this photo?")) return;
+    const urls = [p?.url, p?.thumbUrl].filter((u): u is string => !!u);
+    update((b) => {
+      for (const it of b.items) {
+        it.photoIds = it.photoIds.filter((id) => id !== photoId);
+        if (it.mainId === photoId) it.mainId = undefined;
+        if (it.stickyId === photoId) it.stickyId = undefined;
+      }
+      return {
+        ...b,
+        photos: b.photos.filter((x) => x.id !== photoId),
+        items: b.items.filter((i) => i.photoIds.length),
+        cleared: [...(b.cleared ?? []), photoId].slice(-2000),
+      };
+    });
+    fetch("/api/photo/delete", { method: "POST", body: JSON.stringify({ urls }) }).catch(() => {});
+  }
+
   function movePhoto(photoId: string, from: string, to: string) {
     update((b) => {
       const src = b.items.find((i) => i.id === from)!;
@@ -483,6 +504,9 @@ export default function BatchPage() {
                         </button>
                         <button className="star" style={{ top: 2, bottom: "auto" }} onClick={() => patchItem(item.id, { mainId: pid })}>
                           {pid === mainId ? "★" : "☆"}
+                        </button>
+                        <button className="star" title="Delete this photo" style={{ top: "auto", bottom: 30, left: 2 }} onClick={() => deletePhoto(pid)}>
+                          🗑
                         </button>
                         <button
                           className="star"

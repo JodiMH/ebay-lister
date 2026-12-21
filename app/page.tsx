@@ -483,7 +483,18 @@ export default function Home() {
                     outline: p.error ? "2px solid #b00020" : main?.id === p.id ? "3px solid var(--accent)" : undefined,
                   }}
                 />
-                <button onClick={() => setPhotos((x) => x.filter((y) => y.id !== p.id))}>×</button>
+                <button
+                  title="Remove this photo from the listing"
+                  onClick={() => {
+                    setPhotos((x) => x.filter((y) => y.id !== p.id));
+                    if (batchItemId) {
+                      const left = photos.filter((y) => y.id !== p.id).map((y) => y.id);
+                      updateBatchItem(batchItemId, { photoIds: left });
+                    }
+                  }}
+                >
+                  ×
+                </button>
                 {p.url && (
                   <button
                     className="star"
