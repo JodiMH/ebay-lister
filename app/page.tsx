@@ -89,6 +89,7 @@ export default function Home() {
   const [categoryId, setCategoryId] = useState("");
   const [storeCat, setStoreCat] = useState("");
   const [filling, setFilling] = useState(false);
+  const [pkg, setPkg] = useState({ lb: "", oz: "", l: "", w: "", h: "" });
   const [shipPolicy, setShipPolicy] = useState(""); // this listing only; blank = your default
   const storeCatManual = useRef(false);
   const [aspects, setAspects] = useState<Aspect[]>([]);
@@ -244,6 +245,7 @@ export default function Home() {
   function applyListing(l: Listing, u: { input: number; output: number; searches: number } | null) {
     storeCatManual.current = false;
     setShipPolicy("");
+    setPkg({ lb: "", oz: "", l: "", w: "", h: "" });
     setListing(l);
     setUsage(u);
     setTitle(l.titles.seo_classic);
@@ -346,6 +348,9 @@ export default function Home() {
           photos: ready.map((p) => ({ url: p.url, access: p.access })),
           categoryId,
           storeCategoryId: storeCat || null,
+          weightLb: Number(pkg.lb) || null,
+          weightOz: Number(pkg.oz) || null,
+          dims: Number(pkg.l) && Number(pkg.w) && Number(pkg.h) ? { l: Number(pkg.l), w: Number(pkg.w), h: Number(pkg.h) } : null,
           price: Number(price),
           fulfillmentPolicyId: shipPolicy || prefs.fulfillment,
           paymentPolicyId: prefs.payment,
@@ -677,6 +682,18 @@ export default function Home() {
                     </select>
                   </>
                 )}
+
+                <label>Package weight and size (optional, for calculated shipping like Media Mail)</label>
+                <div className="row" style={{ alignItems: "center", gap: 6 }}>
+                  <input style={{ width: 60 }} inputMode="numeric" placeholder="0" value={pkg.lb} onChange={(e) => setPkg({ ...pkg, lb: e.target.value })} /> lb
+                  <input style={{ width: 60 }} inputMode="numeric" placeholder="0" value={pkg.oz} onChange={(e) => setPkg({ ...pkg, oz: e.target.value })} /> oz
+                  <span className="muted" style={{ marginLeft: 12 }}>Box (inches):</span>
+                  <input style={{ width: 50 }} inputMode="decimal" placeholder="L" value={pkg.l} onChange={(e) => setPkg({ ...pkg, l: e.target.value })} />
+                  ×
+                  <input style={{ width: 50 }} inputMode="decimal" placeholder="W" value={pkg.w} onChange={(e) => setPkg({ ...pkg, w: e.target.value })} />
+                  ×
+                  <input style={{ width: 50 }} inputMode="decimal" placeholder="H" value={pkg.h} onChange={(e) => setPkg({ ...pkg, h: e.target.value })} />
+                </div>
 
                 {!!setup?.storeCategories?.length && (
                   <>

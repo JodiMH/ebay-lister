@@ -21,6 +21,9 @@ export type SavedListing = {
   autoAcceptPct?: number | null;
   autoDeclinePct?: number | null;
   storeCategoryId?: string | null;
+  weightLb?: number | null;
+  weightOz?: number | null;
+  dims?: { l: number; w: number; h: number } | null;
   savedAt?: string;
 };
 

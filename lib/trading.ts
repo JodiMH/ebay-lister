@@ -28,6 +28,10 @@ export type ClassicListing = {
   // ISO time. When set, eBay holds the listing in Seller Hub > Listings > Scheduled until then.
   scheduleAt?: string | null;
   storeCategoryId?: string | null;
+  // Package weight and size for calculated shipping (e.g. Media Mail).
+  weightLb?: number | null;
+  weightOz?: number | null;
+  dims?: { l: number; w: number; h: number } | null;
 };
 
 async function call(name: string, inner: string) {
@@ -93,6 +97,7 @@ ${l.conditionDescription ? `<ConditionDescription>${x(l.conditionDescription)}</
     .join("")}</ItemSpecifics>
 <BestOfferDetails><BestOfferEnabled>${offers}</BestOfferEnabled></BestOfferDetails>
 ${offers && (acc || dec) ? `<ListingDetails>${acc ? `<BestOfferAutoAcceptPrice currencyID="USD">${money(acc)}</BestOfferAutoAcceptPrice>` : ""}${dec ? `<MinimumBestOfferPrice currencyID="USD">${money(dec)}</MinimumBestOfferPrice>` : ""}</ListingDetails>` : ""}
+${packageXml(l)}
 <SellerProfiles>
 <SellerShippingProfile><ShippingProfileID>${x(l.fulfillmentPolicyId)}</ShippingProfileID></SellerShippingProfile>
 <SellerReturnProfile><ReturnProfileID>${x(l.returnPolicyId)}</ReturnProfileID></SellerReturnProfile>
@@ -135,4 +140,18 @@ export async function getStoreCategories(): Promise<{ id: string; name: string }
     if (!out.some((c) => c.id === m[1])) out.push({ id: m[1], name });
   }
   return out;
+}
+
+function packageXml(l: ClassicListing) {
+  const lb = Math.max(0, Math.floor(l.weightLb ?? 0));
+  const oz = Math.max(0, Math.round(l.weightOz ?? 0));
+  const d = l.dims && l.dims.l > 0 && l.dims.w > 0 && l.dims.h > 0 ? l.dims : null;
+  if (!lb && !oz && !d) return "";
+  return `<ShippingPackageDetails>${
+    lb || oz ? `<WeightMajor unit="lbs" measurementSystem="English">${lb}</WeightMajor><WeightMinor unit="oz" measurementSystem="English">${oz}</WeightMinor>` : ""
+  }${
+    d
+      ? `<PackageLength unit="inches" measurementSystem="English">${Math.ceil(d.l)}</PackageLength><PackageWidth unit="inches" measurementSystem="English">${Math.ceil(d.w)}</PackageWidth><PackageDepth unit="inches" measurementSystem="English">${Math.ceil(d.h)}</PackageDepth>`
+      : ""
+  }</ShippingPackageDetails>`;
 }
