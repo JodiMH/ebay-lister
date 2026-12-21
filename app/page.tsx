@@ -87,6 +87,7 @@ export default function Home() {
   const [catQuery, setCatQuery] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [storeCat, setStoreCat] = useState("");
+  const [filling, setFilling] = useState(false);
   const [shipPolicy, setShipPolicy] = useState(""); // this listing only; blank = your default
   const storeCatManual = useRef(false);
   const [aspects, setAspects] = useState<Aspect[]>([]);
@@ -287,6 +288,27 @@ export default function Home() {
     const brand = as.find((a) => a.name.toLowerCase() === "brand");
     if (brand && !v[brand.name]) v[brand.name] = "Unbranded";
     setValues(v);
+
+    // Then have Claude fill the rest of this category's specifics from the photos. Your own edits win.
+    const empty = as.filter((a) => !v[a.name] || a.name === brand?.name);
+    if (!l || !empty.length || !ready.length) return;
+    setFilling(true);
+    try {
+      const context = [l.titles.seo_classic, l.description.intro, ...l.ebay.item_specifics.map((x) => `${x.name}: ${x.value}`)].join("\n");
+      const r = await fetch("/api/aspects", {
+        method: "POST",
+        body: JSON.stringify({ photos: ready.map((p) => ({ url: p.url, access: p.access })), context, aspects: empty }),
+      }).then(readJson);
+      if (r.values) setValues((cur) => {
+        const next = { ...cur };
+        for (const [k, val] of Object.entries(r.values as Record<string, string>)) if (!cur[k] || (k === brand?.name && cur[k] === "Unbranded")) next[k] = val;
+        return next;
+      });
+    } catch {
+      // Filling extras is a bonus; the listing still works without it.
+    } finally {
+      setFilling(false);
+    }
   }
 
   async function sendToEbay(publish: boolean, schedule = false) {
@@ -682,6 +704,7 @@ export default function Home() {
                 {aspects.length > 0 && (
                   <>
                     <h2 style={{ marginTop: 18 }}>Item specifics</h2>
+                    {filling && <p className="muted">Claude is filling in more item specifics from your photos...</p>}
                     <p className="muted">* required. Separate multiple values with a semicolon.</p>
                     <div className="grid">
                       {aspects
