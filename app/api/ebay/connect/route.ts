@@ -64,5 +64,5 @@ function anthropicHint(): string {
     !k.startsWith("sk-ant-") && "does not start with sk-ant-",
     /\s/.test(raw) && "contained spaces or line breaks (the app now removes them)",
   ].filter(Boolean);
-  return `Anthropic key: ${k.length} characters, starts ${k.slice(0, 10)}...${issues.length ? " WARNING: " + issues.join("; ") : " OK in format"}`;
+  return `Anthropic key: ${k.length} characters, starts ${k.slice(0, 10)}..., ends ...${k.slice(-4)}${issues.length ? " WARNING: " + issues.join("; ") : " OK in format"}`;
 }
