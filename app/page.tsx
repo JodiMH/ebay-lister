@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Listing } from "@/lib/listing-schema";
 import { readJson, shrink, uploadPhoto } from "@/lib/client-photos";
 import { pickStoreCategory } from "@/lib/store-category";
+import { matchCondition } from "@/lib/condition";
 import { PREFILL_KEY, defaultScheduleDay, scheduleBounds, scheduleIso, skuFrom, updateBatchItem, type Prefill } from "@/lib/batch-store";
 
 type Opt = { id: string; name: string };
@@ -273,11 +274,9 @@ export default function Home() {
     const as: Aspect[] = r.aspects;
     setAspects(as);
     setConditions(r.conditions);
-    if (r.conditions.length && !r.conditions.some((c: Condition) => c.enum === l?.ebay.condition)) {
-      // Claude's condition isn't allowed here, so fall back to the closest pre-owned option.
-      const fallback = r.conditions.find((c: Condition) => /PRE_OWNED_EXCELLENT|USED_EXCELLENT/.test(c.enum)) ?? r.conditions[0];
-      setCondition(fallback.enum);
-    }
+    // Pick the option that means the same grade as Claude's (eBay's labels vary by category).
+    const match = matchCondition(l?.ebay.condition, r.conditions as Condition[]);
+    if (match) setCondition(match.enum);
     const specifics = l?.ebay.item_specifics ?? [];
     const v: Record<string, string> = {};
     for (const a of as) {

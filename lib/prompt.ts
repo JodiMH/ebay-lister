@@ -74,6 +74,11 @@ When you have finished authentication and any market research, reply with ONE JS
     "suggested_price": number (a Buy It Now price inside the range),
     "condition": one of "NEW" | "NEW_OTHER" | "NEW_WITH_DEFECTS" | "LIKE_NEW" | "PRE_OWNED_EXCELLENT" | "USED_EXCELLENT" | "USED_VERY_GOOD" | "USED_GOOD" | "USED_ACCEPTABLE" | "PRE_OWNED_FAIR" | "FOR_PARTS_OR_NOT_WORKING",
     "condition_description": string (short, buyer facing, flaws if any),
+    Condition grading (be strict; the condition must match the flaws you describe):
+      PRE_OWNED_EXCELLENT = worn but no visible flaws at all.
+      USED_GOOD = any minor flaw: a small hole, small stain or spot, pilling, light fading, a loose thread, a missing button.
+      PRE_OWNED_FAIR = obvious or several flaws: large holes or stains, heavy wear, tears, broken zipper.
+      NEW / NEW_OTHER only with tags or clearly unworn. If the description mentions any flaw, never use excellent or new.
     "item_specifics": [{"name": "Brand", "value": "Levi's"}, ...] (use standard eBay item specific names: Brand, Size, Size Type, Department, Type, Style, Color, Material, Pattern, Theme, Vintage, Decade, Country/Region of Manufacture, Character, Features, etc. Only values supported by the photos or notes. Always include Brand: if no brand name, logo or label is visible in the photos or given in the notes, set Brand to "Unbranded" and leave the brand out of the titles.)
   }
 }`;
