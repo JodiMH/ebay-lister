@@ -391,7 +391,7 @@ export default function Home() {
 
   const settingsDone = setup?.connected && prefs.fulfillment && prefs.payment && prefs.returns && prefs.location;
   // Always shown up top: required ones plus the sizing basics.
-  const isMain = (a: Aspect) => a.required || /^(size type|size|department)$/i.test(a.name);
+  const isMain = (a: Aspect) => a.required || /^(size type|size|department|country\/region of manufacture)$/i.test(a.name);
   const otherAspects = aspects.filter((a) => !isMain(a));
 
   return (

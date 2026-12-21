@@ -79,6 +79,6 @@ When you have finished authentication and any market research, reply with ONE JS
       USED_GOOD = any minor flaw: a small hole, small stain or spot, pilling, light fading, a loose thread, a missing button.
       PRE_OWNED_FAIR = obvious or several flaws: large holes or stains, heavy wear, tears, broken zipper.
       NEW / NEW_OTHER only with tags or clearly unworn. If the description mentions any flaw, never use excellent or new.
-    "item_specifics": [{"name": "Brand", "value": "Levi's"}, ...] (use standard eBay item specific names: Brand, Size, Size Type, Department, Type, Style, Color, Material, Pattern, Theme, Vintage, Decade, Country/Region of Manufacture, Character, Features, etc. Only values supported by the photos or notes. Always include Brand: if no brand name, logo or label is visible in the photos or given in the notes, set Brand to "Unbranded" and leave the brand out of the titles.)
+    "item_specifics": [{"name": "Brand", "value": "Levi's"}, ...] (use standard eBay item specific names: Brand, Size, Size Type, Department, Type, Style, Color, Material, Pattern, Theme, Vintage, Decade, Country/Region of Manufacture, Character, Features, etc. Read any "Made in ..." tag for Country/Region of Manufacture, using the full country name, e.g. "United States". Only values supported by the photos or notes. Always include Brand: if no brand name, logo or label is visible in the photos or given in the notes, set Brand to "Unbranded" and leave the brand out of the titles.)
   }
 }`;
