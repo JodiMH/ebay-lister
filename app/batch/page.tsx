@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { makeThumb, pool, readJson, shrink, uploadPhoto } from "@/lib/client-photos";
+import { makeThumb, pool, readJson, rotateQuarter, shrink, uploadPhoto } from "@/lib/client-photos";
 import {
   fetchBatch,
   mergeBatch,
@@ -13,6 +13,7 @@ import {
   type BatchItem,
   type BatchPhoto,
   type Prefill,
+  viewUrl,
 } from "@/lib/batch-store";
 
 const STATUS: Record<BatchItem["status"], string> = {
@@ -200,6 +201,33 @@ export default function BatchPage() {
       setError((e as Error).message);
     } finally {
       setBusy(null);
+    }
+  }
+
+  // Turns one photo a quarter turn clockwise: uploads the turned copy and replaces the old one.
+  const [turning, setTurning] = useState<string | null>(null);
+  async function turnPhoto(photoId: string) {
+    const p = batch.photos.find((x) => x.id === photoId);
+    if (!p?.url) return;
+    setTurning(photoId);
+    try {
+      const blob = await rotateQuarter(viewUrl(p.url, p.access));
+      const main = await uploadPhoto(p.name, blob);
+      const thumbB64 = await makeThumb(blob);
+      const thumbBytes = Uint8Array.from(atob(thumbB64), (ch) => ch.charCodeAt(0));
+      const thumb = await uploadPhoto(p.name, new Blob([thumbBytes], { type: "image/jpeg" }), "thumb");
+      const old = [p.url, p.thumbUrl].filter((u): u is string => !!u);
+      update((b) => ({
+        ...b,
+        photos: b.photos.map((x) =>
+          x.id === photoId ? { ...x, url: main.url, access: main.access, thumbUrl: thumb.url, thumbAccess: thumb.access, thumb: thumbB64 } : x,
+        ),
+      }));
+      fetch("/api/photo/delete", { method: "POST", body: JSON.stringify({ urls: old }) }).catch(() => {});
+    } catch (e) {
+      setError(`Couldn't turn the photo: ${(e as Error).message}`);
+    } finally {
+      setTurning(null);
     }
   }
 
@@ -455,6 +483,15 @@ export default function BatchPage() {
                         </button>
                         <button className="star" style={{ top: 2, bottom: "auto" }} onClick={() => patchItem(item.id, { mainId: pid })}>
                           {pid === mainId ? "★" : "☆"}
+                        </button>
+                        <button
+                          className="star"
+                          title="Turn this photo a quarter turn"
+                          style={{ top: 2, bottom: "auto", left: "auto", right: 2 }}
+                          disabled={turning === pid}
+                          onClick={() => turnPhoto(pid)}
+                        >
+                          {turning === pid ? "…" : "↻"}
                         </button>
                         <select
                           value=""

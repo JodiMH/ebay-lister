@@ -119,3 +119,18 @@ export async function pool<T>(items: T[], limit: number, fn: (item: T) => Promis
     }),
   );
 }
+
+// Turns a stored photo a quarter turn clockwise and returns the new JPEG.
+export async function rotateQuarter(src: string): Promise<Blob> {
+  const res = await fetch(src);
+  if (!res.ok) throw new Error(`Could not load photo (${res.status})`);
+  const bmp = await createImageBitmap(await res.blob());
+  const c = document.createElement("canvas");
+  c.width = bmp.height;
+  c.height = bmp.width;
+  const ctx = c.getContext("2d")!;
+  ctx.translate(c.width, 0);
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(bmp, 0, 0);
+  return new Promise<Blob>((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad(new Error("Could not turn photo"))), "image/jpeg", 0.9));
+}
